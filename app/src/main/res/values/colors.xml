@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- بحر (الافتراضي) -->
     <color name="sea_deep">#06202E</color>
     <color name="sea_dark">#0A2E40</color>
     <color name="sea_card">#0E3A4E</color>
@@ -8,4 +9,49 @@
     <color name="sea_accent_dark">#1E88A8</color>
     <color name="sea_text">#EAF6FA</color>
     <color name="sea_text_dim">#9CCBDA</color>
+    <color name="sea_tick">#3F7288</color>
+
+    <!-- ليل -->
+    <color name="midnight_deep">#0B0D1A</color>
+    <color name="midnight_dark">#12162B</color>
+    <color name="midnight_card">#181D38</color>
+    <color name="midnight_track">#22284A</color>
+    <color name="midnight_accent">#8B7CF6</color>
+    <color name="midnight_accent_dark">#6B5CD6</color>
+    <color name="midnight_text">#EEEEFC</color>
+    <color name="midnight_text_dim">#A7ABD6</color>
+    <color name="midnight_tick">#3A4170</color>
+
+    <!-- غروب -->
+    <color name="sunset_deep">#211310</color>
+    <color name="sunset_dark">#2E1A15</color>
+    <color name="sunset_card">#3A221B</color>
+    <color name="sunset_track">#4A2C22</color>
+    <color name="sunset_accent">#FF8A5C</color>
+    <color name="sunset_accent_dark">#E06A3D</color>
+    <color name="sunset_text">#FBEEE6</color>
+    <color name="sunset_text_dim">#D9B4A2</color>
+    <color name="sunset_tick">#6B4536</color>
+
+    <!-- زمرد -->
+    <color name="emerald_deep">#071710</color>
+    <color name="emerald_dark">#0C241A</color>
+    <color name="emerald_card">#113022</color>
+    <color name="emerald_track">#16402C</color>
+    <color name="emerald_accent">#3ECF8E</color>
+    <color name="emerald_accent_dark">#2AA56D</color>
+    <color name="emerald_text">#E9F8F0</color>
+    <color name="emerald_text_dim">#9CD3B8</color>
+    <color name="emerald_tick">#2F5C44</color>
+
+    <!-- وردة -->
+    <color name="rose_deep">#1C0E18</color>
+    <color name="rose_dark">#28131F</color>
+    <color name="rose_card">#341A28</color>
+    <color name="rose_track">#462335</color>
+    <color name="rose_accent">#F06EA9</color>
+    <color name="rose_accent_dark">#C94E86</color>
+    <color name="rose_text">#FBEBF3</color>
+    <color name="rose_text_dim">#D8A6C0</color>
+    <color name="rose_tick">#5C3649</color>
 </resources>

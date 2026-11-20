@@ -18,4 +18,25 @@
     <string name="usage_total_label">إجمالي الاستهلاك</string>
     <string name="usage_session_label">استهلاك الجلسة</string>
     <string name="usage_permission_title">صلاحية قياس الواي فاي</string>
+
+    <string name="nav_history">السجل</string>
+    <string name="history_title">سجل الاستهلاك</string>
+    <string name="period_today">اليوم</string>
+    <string name="period_week">٧ أيام</string>
+    <string name="period_month">الشهر</string>
+    <string name="history_apps_header">حسب التطبيق</string>
+    <string name="history_days_header">حسب اليوم</string>
+    <string name="history_col_app">التطبيق</string>
+    <string name="history_col_usage">الواي فاي</string>
+    <string name="history_col_last">آخر استخدام</string>
+    <string name="history_loading">بنقرا السجل من النظام…</string>
+    <string name="history_empty">مفيش استهلاك واي فاي متسجل في الفترة دي.</string>
+    <string name="history_need_permission">السجل ده محتاج صلاحية «الوصول لبيانات الاستخدام». فعّلها من قسم الاستهلاك الأول.</string>
+    <string name="history_note">الأرقام دي مجموع الواي فاي لكل تطبيق زي ما النظام بيسجله. أندرويد مش بيحتفظ بتوقيت كل دقيقة استخدام، فبنعرض إجمالي الفترة وآخر وقت التطبيق اشتغل فيه، ومدة الاحتفاظ بالسجل بتختلف من موبايل للتاني.</string>
+    <string name="theme_title">الثيم</string>
+    <string name="theme_sea">بحر</string>
+    <string name="theme_midnight">ليل</string>
+    <string name="theme_sunset">غروب</string>
+    <string name="theme_emerald">زمرد</string>
+    <string name="theme_rose">وردة</string>
 </resources>

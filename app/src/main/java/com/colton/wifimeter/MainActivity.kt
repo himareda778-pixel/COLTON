@@ -5,6 +5,7 @@ import android.app.AppOpsManager
 import android.app.usage.NetworkStatsManager
 import android.content.Context
 import android.content.Intent
+import android.graphics.drawable.GradientDrawable
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.TrafficStats
@@ -12,15 +13,22 @@ import android.os.Bundle
 import android.os.Process
 import android.os.SystemClock
 import android.provider.Settings
+import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.bottomnavigation.BottomNavigationView
+import java.util.Calendar
 import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class MainActivity : AppCompatActivity() {
 
@@ -37,6 +45,12 @@ class MainActivity : AppCompatActivity() {
     private lateinit var bottomNav: BottomNavigationView
     private lateinit var speedSection: View
     private lateinit var usageSection: View
+    private lateinit var historySection: View
+    private lateinit var dayTotalsCard: View
+    private lateinit var dayRowsContainer: LinearLayout
+    private lateinit var appRowsContainer: LinearLayout
+    private lateinit var tvHistoryStatus: TextView
+    private lateinit var themeChipsContainer: LinearLayout
 
     // خط البداية لحساب استهلاك الجلسة الحالية
     private var sessionWifiRx = -1L
@@ -45,6 +59,8 @@ class MainActivity : AppCompatActivity() {
     private var sessionAllTx = 0L
 
     private var testRunning = false
+    private var historyLoaded = false
+    private var currentPeriod = UsageHistory.Period.TODAY
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -63,14 +79,32 @@ class MainActivity : AppCompatActivity() {
         bottomNav = findViewById(R.id.bottomNav)
         speedSection = findViewById(R.id.speedSection)
         usageSection = findViewById(R.id.usageSection)
+        historySection = findViewById(R.id.historySection)
+        dayTotalsCard = findViewById(R.id.dayTotalsCard)
+        dayRowsContainer = findViewById(R.id.dayRowsContainer)
+        appRowsContainer = findViewById(R.id.appRowsContainer)
+        tvHistoryStatus = findViewById(R.id.tvHistoryStatus)
+        themeChipsContainer = findViewById(R.id.themeChipsContainer)
 
         bottomNav.setOnItemSelectedListener { item ->
             when (item.itemId) {
-                R.id.nav_speed -> { showSection(speed = true); true }
-                R.id.nav_usage -> { showSection(speed = false); refreshUsage(); true }
+                R.id.nav_speed -> { showSection(speedSection); true }
+                R.id.nav_usage -> { showSection(usageSection); refreshUsage(); true }
+                R.id.nav_history -> { showSection(historySection); loadHistory(); true }
                 else -> false
             }
         }
+
+        findViewById<com.google.android.material.button.MaterialButtonToggleGroup>(R.id.periodToggle)
+            .addOnButtonCheckedListener { _, checkedId, isChecked ->
+                if (!isChecked) return@addOnButtonCheckedListener
+                currentPeriod = when (checkedId) {
+                    R.id.btnPeriodWeek -> UsageHistory.Period.WEEK
+                    R.id.btnPeriodMonth -> UsageHistory.Period.MONTH
+                    else -> UsageHistory.Period.TODAY
+                }
+                loadHistory()
+            }
 
         sessionAllRx = TrafficStats.getTotalRxBytes()
         sessionAllTx = TrafficStats.getTotalTxBytes()
@@ -82,6 +116,10 @@ class MainActivity : AppCompatActivity() {
         btnGrantUsage.setOnClickListener {
             startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
         }
+
+        // تطبيق الثيم المحفوظ وبناء صف الاختيار
+        ThemeManager.apply(this, findViewById(R.id.rootLayout), gauge, bottomNav)
+        ThemeManager.buildChips(this, themeChipsContainer) { applyTheme() }
     }
 
     override fun onResume() {
@@ -89,20 +127,36 @@ class MainActivity : AppCompatActivity() {
         refreshUsage()
     }
 
-    /** تبديل بين قسم السرعة وقسم الاستهلاك بحركة انتقال خفيفة. */
-    private fun showSection(speed: Boolean) {
-        val showView = if (speed) speedSection else usageSection
-        val hideView = if (speed) usageSection else speedSection
-        if (showView.visibility == View.VISIBLE) return
-        hideView.animate().cancel()
-        showView.animate().cancel()
-        hideView.animate().alpha(0f).setDuration(120).withEndAction {
-            hideView.visibility = View.GONE
-            hideView.alpha = 1f
-            showView.alpha = 0f
-            showView.visibility = View.VISIBLE
-            showView.animate().alpha(1f).setDuration(180).start()
+    private fun applyTheme() {
+        val root: View = findViewById(R.id.rootLayout)
+        root.animate().cancel()
+        root.animate().alpha(0.6f).setDuration(90).withEndAction {
+            ThemeManager.apply(this, root, gauge, bottomNav)
+            ThemeManager.buildChips(this, themeChipsContainer) { applyTheme() }
+            root.animate().alpha(1f).setDuration(140).start()
         }.start()
+    }
+
+    /** تبديل بين الأقسام التلاتة بحركة انتقال خفيفة. */
+    private fun showSection(showView: View) {
+        val sections = listOf(speedSection, usageSection, historySection)
+        if (showView.visibility == View.VISIBLE) return
+        for (section in sections) {
+            if (section === showView || section.visibility != View.VISIBLE) continue
+            section.animate().cancel()
+            section.animate().alpha(0f).setDuration(120).withEndAction {
+                section.visibility = View.GONE
+                section.alpha = 1f
+                showView.alpha = 0f
+                showView.visibility = View.VISIBLE
+                showView.animate().alpha(1f).setDuration(180).start()
+            }.start()
+            return
+        }
+        // مفيش قسم ظاهر حاليًا (أول مرة)
+        showView.alpha = 0f
+        showView.visibility = View.VISIBLE
+        showView.animate().alpha(1f).setDuration(180).start()
     }
 
     /** أنيميشن ضغطة صغيرة لكل الأزرار في الشاشة. */
@@ -244,6 +298,145 @@ class MainActivity : AppCompatActivity() {
             tvUsageSession.text = "كل الشبكات من ساعة ما فتحت التطبيق: ${formatBytes(sessionBytes)}\nفعّل صلاحية الاستخدام عشان نشوف الواي فاي لوحده."
         }
     }
+
+    /** تحميل سجل الاستهلاك في الخلفية وعرضه في الجداول. */
+    private fun loadHistory() {
+        if (!hasUsageAccess()) {
+            dayTotalsCard.visibility = View.GONE
+            appRowsContainer.removeAllViews()
+            tvHistoryStatus.text = getString(R.string.history_need_permission)
+            return
+        }
+        dayTotalsCard.visibility = if (currentPeriod == UsageHistory.Period.WEEK) View.VISIBLE else View.GONE
+        appRowsContainer.removeAllViews()
+        dayRowsContainer.removeAllViews()
+        tvHistoryStatus.text = getString(R.string.history_loading)
+        val period = currentPeriod
+        lifecycleScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                try { UsageHistory.load(applicationContext, period) }
+                catch (e: Exception) { null }
+            }
+            if (result == null) {
+                tvHistoryStatus.text = getString(R.string.history_empty)
+                return@launch
+            }
+            renderHistory(result)
+        }
+    }
+
+    private fun renderHistory(result: UsageHistory.Result) {
+        appRowsContainer.removeAllViews()
+        dayRowsContainer.removeAllViews()
+
+        for (day in result.days) {
+            dayRowsContainer.addView(makeDayRow(day))
+        }
+
+        if (result.apps.isEmpty()) {
+            tvHistoryStatus.text = getString(R.string.history_empty)
+        } else {
+            tvHistoryStatus.text = ""
+            result.apps.forEachIndexed { index, app ->
+                appRowsContainer.addView(makeAppRow(index + 1, app))
+            }
+        }
+        historyLoaded = true
+        // نلون الصفوف الجديدة بألوان الثيم الحالي
+        ThemeManager.apply(this, findViewById(R.id.rootLayout), gauge, bottomNav)
+    }
+
+    private fun makeDayRow(day: UsageHistory.DayRow): View {
+        val palette = ThemeManager.current(this)
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(7), 0, dp(7))
+        }
+        row.addView(TextView(this).apply {
+            text = day.label
+            textSize = 13f
+            setTextColor(palette.text)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        row.addView(TextView(this).apply {
+            text = formatBytes(day.wifiBytes)
+            textSize = 13f
+            setTextColor(palette.accent)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        })
+        return row
+    }
+
+    private fun makeAppRow(rank: Int, app: UsageHistory.AppRow): View {
+        val palette = ThemeManager.current(this)
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(6), 0, dp(6))
+        }
+        row.addView(TextView(this).apply {
+            text = rank.toString()
+            textSize = 12f
+            setTextColor(palette.textDim)
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(dp(26), LinearLayout.LayoutParams.WRAP_CONTENT)
+        })
+        row.addView(ImageView(this).apply {
+            if (app.icon != null) setImageDrawable(app.icon)
+            layoutParams = LinearLayout.LayoutParams(dp(22), dp(22)).apply {
+                marginEnd = dp(6)
+            }
+        })
+        row.addView(TextView(this).apply {
+            text = app.label
+            textSize = 13f
+            setTextColor(palette.text)
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        row.addView(TextView(this).apply {
+            text = formatBytes(app.wifiBytes)
+            textSize = 12f
+            setTextColor(palette.accent)
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(dp(82), LinearLayout.LayoutParams.WRAP_CONTENT)
+        })
+        row.addView(TextView(this).apply {
+            text = formatLastUsed(app.lastUsedMillis)
+            textSize = 11f
+            setTextColor(palette.textDim)
+            gravity = Gravity.END
+            layoutParams = LinearLayout.LayoutParams(dp(86), LinearLayout.LayoutParams.WRAP_CONTENT)
+        })
+        return row
+    }
+
+    /** آخر استخدام: ساعة لو النهاردة، تاريخ مختصر لو قبل كده. */
+    private fun formatLastUsed(millis: Long): String {
+        if (millis <= 0L) return "—"
+        val now = Calendar.getInstance()
+        val then = Calendar.getInstance().apply { timeInMillis = millis }
+        val sameDay = now.get(Calendar.YEAR) == then.get(Calendar.YEAR) &&
+            now.get(Calendar.DAY_OF_YEAR) == then.get(Calendar.DAY_OF_YEAR)
+        return if (sameDay) {
+            val h = then.get(Calendar.HOUR_OF_DAY)
+            val m = then.get(Calendar.MINUTE)
+            val h12 = if (h % 12 == 0) 12 else h % 12
+            val marker = if (h < 12) "ص" else "م"
+            String.format(Locale.US, "%d:%02d %s", h12, m, marker)
+        } else {
+            String.format(
+                Locale.US, "%d/%d",
+                then.get(Calendar.DAY_OF_MONTH), then.get(Calendar.MONTH) + 1
+            )
+        }
+    }
+
+    private fun dp(value: Int): Int =
+        (value * resources.displayMetrics.density).toInt()
 
     private fun formatMbps(mbps: Float): String =
         String.format(Locale.US, "%.1f Mbps", mbps)

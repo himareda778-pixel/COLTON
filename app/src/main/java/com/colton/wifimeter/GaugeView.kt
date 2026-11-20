@@ -81,6 +81,19 @@ class GaugeView @JvmOverloads constructor(
         textAlign = Paint.Align.CENTER
     }
 
+
+    /** تحديث ألوان العداد لما الثيم يتغير. */
+    fun setPaletteColors(track: Int, accent: Int, accentDark: Int, text: Int, textDim: Int, tick: Int) {
+        trackPaint.color = track
+        progressPaint.color = accent
+        hubPaint.color = accentDark
+        needlePaint.color = text
+        labelPaint.color = textDim
+        unitPaint.color = textDim
+        tickPaint.color = tick
+        invalidate()
+    }
+
     /** بيحرك المؤشر لسرعة جديدة بالميجابت/ثانية. */
     fun setSpeed(mbps: Float, animate: Boolean = true) {
         if (mbps > maxSpeed) {

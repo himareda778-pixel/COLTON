@@ -11,51 +11,96 @@ import android.net.ConnectivityManager
 import java.util.Calendar
 
 /**
- * سجل استهلاك الواي فاي لكل تطبيق، مقروء من إحصائيات النظام نفسها.
+ * محرك قراءة استهلاك الواي فاي من سجلات النظام نفسها (NetworkStatsManager).
  *
- * شغلته وحدوده (مهم بصدق للمستخدم):
- * - الأرقام مجموع الواي فاي لكل تطبيق في الفترة المختارة، زي ما النظام بيسجله.
- * - «آخر استخدام» هو آخر وقت التطبيق كان في المقدمة فيه، من UsageStats.
- * - أندرويد مش بيوفر تفصيلة «التطبيق استخدم كام دقيقة في كل ساعة» بشكل موثوق،
- *   فمش بنعرض توقيتات وهمية - بنعرض الإجمالي وآخر استخدام بس.
+ * بصدق وبدون تخمين:
+ * - النظام بيسجل الاستهلاك في مجموعات زمنية (Buckets) دقتها في حدود الساعة.
+ *   فالتقسيم «بالساعة» هنا حقيقي من سجل النظام، مش تقدير.
+ * - يوم أو ساعة النظام مش محتفظ بيها (أقدم من مدة الاحتفاظ) بترجع صفر -
+ *   وبنعرضها صفر، منملّاش الفراغ بأرقام متخيلة.
+ * - إجمالي الساعة من queryDetails (كل العمليات)، وتفصيل التطبيقات من
+ *   queryDetailsForUid للتطبيقات اللي ليها أيقونة. الفرق بينهم بنعرضه
+ *   بصراحة كصف «النظام وخدماته».
  */
 object UsageHistory {
 
-    enum class Period { TODAY, WEEK, MONTH }
+    const val HOURS_IN_DAY = 24
+    private const val DAY_MILLIS = 24L * 60 * 60 * 1000
 
-    data class AppRow(
+    data class AppInfo(
         val label: String,
         val packageName: String,
         val icon: Drawable?,
-        val wifiBytes: Long,
-        val lastUsedMillis: Long
+        val uid: Int
     )
 
-    data class DayRow(
-        val label: String,
-        val wifiBytes: Long
-    )
+    /** بيانات يوم واحد: إجمالي كل ساعة + استهلاك كل تطبيق في كل ساعة. */
+    data class DayData(
+        val dayStart: Long,
+        val hourTotals: LongArray,                    // 24 ساعة، كل العمليات
+        val appHours: List<Pair<AppInfo, LongArray>>, // لكل تطبيق 24 ساعة
+        val lastUsedByPkg: Map<String, Long>
+    ) {
+        val total: Long get() = hourTotals.sum()
+        fun appTotal(hours: LongArray): Long = hours.sum()
+        /** اللي النظام وخدماته استهلكوه في الساعة دي (الإجمالي ناقص التطبيقات). */
+        fun systemBytes(hour: Int): Long {
+            var apps = 0L
+            for ((_, hours) in appHours) apps += hours[hour]
+            return (hourTotals[hour] - apps).coerceAtLeast(0)
+        }
+    }
 
-    data class Result(
-        val apps: List<AppRow>,
-        val days: List<DayRow>
-    )
+    data class DayTotalRow(val label: String, val dayStart: Long, val bytes: Long)
+    data class AppWeekRow(val app: AppInfo, val bytes: Long, val lastUsedMillis: Long)
+    data class WeekData(
+        val weekStart: Long,
+        val days: List<DayTotalRow>,
+        val apps: List<AppWeekRow>
+    ) {
+        val total: Long get() = days.sumOf { it.bytes }
+    }
 
-    fun periodStart(period: Period, now: Calendar): Long {
-        val cal = now.clone() as Calendar
+    fun dayStartOf(millis: Long): Long {
+        val cal = Calendar.getInstance()
+        cal.timeInMillis = millis
         cal.set(Calendar.HOUR_OF_DAY, 0)
         cal.set(Calendar.MINUTE, 0)
         cal.set(Calendar.SECOND, 0)
         cal.set(Calendar.MILLISECOND, 0)
-        when (period) {
-            Period.TODAY -> { /* بداية اليوم */ }
-            Period.WEEK -> cal.add(Calendar.DAY_OF_YEAR, -6)
-            Period.MONTH -> cal.set(Calendar.DAY_OF_MONTH, 1)
-        }
         return cal.timeInMillis
     }
 
-    /** أسماء الأيام بصيغة عربية بسيطة: «الجمعة ٢٠/١١» بأرقام لاتينية. */
+    /** كل أيام الشهر الحالي لحد النهاردة (بداية كل يوم بالمللي ثانية). */
+    fun daysOfMonthUpToToday(): List<Long> {
+        val today = dayStartOf(System.currentTimeMillis())
+        val cal = Calendar.getInstance()
+        cal.timeInMillis = today
+        cal.set(Calendar.DAY_OF_MONTH, 1)
+        val days = ArrayList<Long>()
+        while (cal.timeInMillis <= today) {
+            days.add(cal.timeInMillis)
+            cal.add(Calendar.DAY_OF_YEAR, 1)
+        }
+        return days
+    }
+
+    /** أسابيع الشهر الحالي (1-7، 8-14، 15-21، 22-آخره) لحد النهاردة. */
+    fun weeksOfMonthUpToToday(): List<Pair<Long, Long>> {
+        val today = dayStartOf(System.currentTimeMillis())
+        val cal = Calendar.getInstance()
+        cal.timeInMillis = today
+        cal.set(Calendar.DAY_OF_MONTH, 1)
+        val weeks = ArrayList<Pair<Long, Long>>()
+        while (cal.timeInMillis <= today) {
+            val start = cal.timeInMillis
+            cal.add(Calendar.DAY_OF_YEAR, 7)
+            weeks.add(start to minOf(cal.timeInMillis, today + DAY_MILLIS))
+        }
+        return weeks
+    }
+
+    /** «الجمعة 20/11» بأرقام لاتينية زي باقي التطبيق. */
     fun dayLabel(millis: Long): String {
         val cal = Calendar.getInstance()
         cal.timeInMillis = millis
@@ -64,54 +109,135 @@ object UsageHistory {
         return "$name ${cal.get(Calendar.DAY_OF_MONTH)}/${cal.get(Calendar.MONTH) + 1}"
     }
 
-    /**
-     * بيقرا السجل. لازم يتنادى من خيط خلفية (مش الـUI).
-     * بيرمي SecurityException لو صلاحية الاستخدام مش متفعّلة.
-     */
-    fun load(context: Context, period: Period): Result {
-        val now = Calendar.getInstance()
-        val start = periodStart(period, now)
-        val end = now.timeInMillis
+    /** «1 - 7/11» */
+    fun weekLabel(start: Long, endExclusive: Long): String {
+        val a = Calendar.getInstance().apply { timeInMillis = start }
+        val b = Calendar.getInstance().apply { timeInMillis = endExclusive - 1 }
+        return "${a.get(Calendar.DAY_OF_MONTH)} - ${b.get(Calendar.DAY_OF_MONTH)}/${b.get(Calendar.MONTH) + 1}"
+    }
+
+    /** «1 ص» / «2 م» بصيغة 12 ساعة. */
+    fun hourLabel(hour: Int): String {
+        val h12 = when (hour % 12) { 0 -> 12; else -> hour % 12 }
+        return if (hour < 12) "$h12 ص" else "$h12 م"
+    }
+
+    /** «من 1 ص لـ 2 ص» */
+    fun hourRangeLabel(hour: Int): String =
+        "من ${hourLabel(hour)} لـ ${hourLabel((hour + 1) % HOURS_IN_DAY)}"
+
+    private fun launcherApps(context: Context): List<AppInfo> {
         val pm = context.packageManager
-        val nsm = context.getSystemService(Context.NETWORK_STATS_SERVICE) as NetworkStatsManager
-        val usm = context.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
-
-        // آخر وقت استخدام لكل تطبيق في الفترة
-        val lastUsedByPkg = HashMap<String, Long>()
-        val statsInterval = when (period) {
-            Period.MONTH -> UsageStatsManager.INTERVAL_MONTHLY
-            else -> UsageStatsManager.INTERVAL_DAILY
-        }
-        try {
-            val usageStats = usm.queryUsageStats(statsInterval, start, end) ?: emptyList()
-            for (us in usageStats) {
-                val prev = lastUsedByPkg[us.packageName] ?: 0L
-                if (us.lastTimeUsed > prev) lastUsedByPkg[us.packageName] = us.lastTimeUsed
-            }
-        } catch (e: Exception) {
-            // مش حرجة: من غيرها «آخر استخدام» بس هيبقى فاضي
-        }
-
-        // التطبيقات اللي ليها أيقونة في قائمة التطبيقات (اللي المستخدم يعرفها)
         val launchIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         val resolved = pm.queryIntentActivities(launchIntent, 0)
-        val pkgToUid = LinkedHashMap<String, Int>()
+        val seen = HashSet<String>()
+        val apps = ArrayList<AppInfo>()
         for (ri in resolved) {
             val pkg = ri.activityInfo.packageName
-            if (!pkgToUid.containsKey(pkg)) {
-                try {
-                    pkgToUid[pkg] = pm.getApplicationInfo(pkg, 0).uid
-                } catch (e: PackageManager.NameNotFoundException) { /* اتمسح */ }
+            if (!seen.add(pkg)) continue
+            try {
+                val info = pm.getApplicationInfo(pkg, 0)
+                val label = pm.getApplicationLabel(info).toString()
+                val icon = try { pm.getApplicationIcon(pkg) } catch (e: Exception) { null }
+                apps.add(AppInfo(label, pkg, icon, info.uid))
+            } catch (e: PackageManager.NameNotFoundException) { /* اتمسح */ }
+        }
+        return apps
+    }
+
+    private fun lastUsed(context: Context, start: Long, end: Long): Map<String, Long> {
+        val map = HashMap<String, Long>()
+        try {
+            val usm = context.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
+            val stats = usm.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, start, end) ?: return map
+            for (us in stats) {
+                val prev = map[us.packageName] ?: 0L
+                if (us.lastTimeUsed > prev) map[us.packageName] = us.lastTimeUsed
             }
+        } catch (e: Exception) { /* غير حرجة */ }
+        return map
+    }
+
+    private fun hourIndexOf(dayStart: Long, bucketStart: Long): Int {
+        val cal = Calendar.getInstance()
+        cal.timeInMillis = bucketStart
+        return cal.get(Calendar.HOUR_OF_DAY)
+    }
+
+    /**
+     * يقرا يوم كامل بالساعة. لازم يتنادى من خيط خلفية.
+     * بيرمي SecurityException لو صلاحية الاستخدام مش متفعّلة.
+     */
+    @Suppress("DEPRECATION")
+    fun loadDay(context: Context, dayStart: Long): DayData {
+        val now = System.currentTimeMillis()
+        val end = minOf(dayStart + DAY_MILLIS, now)
+        val nsm = context.getSystemService(Context.NETWORK_STATS_SERVICE) as NetworkStatsManager
+        val bucket = NetworkStats.Bucket()
+
+        // إجمالي كل ساعة (كل العمليات على الواي فاي)
+        val hourTotals = LongArray(HOURS_IN_DAY)
+        try {
+            val stats = nsm.queryDetails(ConnectivityManager.TYPE_WIFI, null, dayStart, end)
+            while (stats.hasNextBucket()) {
+                stats.getNextBucket(bucket)
+                hourTotals[hourIndexOf(dayStart, bucket.startTimeStamp)] += bucket.rxBytes + bucket.txBytes
+            }
+            stats.close()
+        } catch (e: Exception) { /* مفيش بيانات إجمالية: هتفضل أصفار */ }
+
+        // تفصيل كل تطبيق بالساعة
+        val appHours = ArrayList<Pair<AppInfo, LongArray>>()
+        for (app in launcherApps(context)) {
+            val hours = LongArray(HOURS_IN_DAY)
+            try {
+                val stats = nsm.queryDetailsForUid(
+                    ConnectivityManager.TYPE_WIFI, null, dayStart, end, app.uid
+                )
+                while (stats.hasNextBucket()) {
+                    stats.getNextBucket(bucket)
+                    hours[hourIndexOf(dayStart, bucket.startTimeStamp)] += bucket.rxBytes + bucket.txBytes
+                }
+                stats.close()
+            } catch (e: Exception) {
+                continue
+            }
+            if (hours.sum() > 0L) appHours.add(app to hours)
+        }
+        appHours.sortByDescending { it.second.sum() }
+
+        return DayData(dayStart, hourTotals, appHours, lastUsed(context, dayStart, end))
+    }
+
+    /** يقرا أسبوع: إجمالي كل يوم + إجمالي كل تطبيق في الفترة. خيط خلفية. */
+    @Suppress("DEPRECATION")
+    fun loadWeek(context: Context, weekStart: Long, weekEndExclusive: Long): WeekData {
+        val now = System.currentTimeMillis()
+        val end = minOf(weekEndExclusive, now)
+        val nsm = context.getSystemService(Context.NETWORK_STATS_SERVICE) as NetworkStatsManager
+        val bucket = NetworkStats.Bucket()
+
+        // إجمالي كل يوم
+        val days = ArrayList<DayTotalRow>()
+        var d = weekStart
+        while (d < end) {
+            val dEnd = minOf(d + DAY_MILLIS, end)
+            var total = 0L
+            try {
+                val summary = nsm.querySummaryForDevice(ConnectivityManager.TYPE_WIFI, null, d, dEnd)
+                total = summary.rxBytes + summary.txBytes
+            } catch (e: Exception) { /* اليوم ده من غير رقم */ }
+            days.add(DayTotalRow(dayLabel(d), d, total))
+            d += DAY_MILLIS
         }
 
-        val bucket = NetworkStats.Bucket()
-        val rows = ArrayList<AppRow>()
-        for ((pkg, uid) in pkgToUid) {
+        // إجمالي كل تطبيق في الأسبوع
+        val apps = ArrayList<AppWeekRow>()
+        for (app in launcherApps(context)) {
             var bytes = 0L
             try {
                 val stats = nsm.queryDetailsForUid(
-                    ConnectivityManager.TYPE_WIFI, null, start, end, uid
+                    ConnectivityManager.TYPE_WIFI, null, weekStart, end, app.uid
                 )
                 while (stats.hasNextBucket()) {
                     stats.getNextBucket(bucket)
@@ -119,41 +245,14 @@ object UsageHistory {
                 }
                 stats.close()
             } catch (e: Exception) {
-                continue // مفيش بيانات تفصيلية للتطبيق ده على الجهاز ده
+                continue
             }
-            if (bytes <= 0L) continue
-            val label = try {
-                pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
-            } catch (e: Exception) { pkg }
-            val icon = try { pm.getApplicationIcon(pkg) } catch (e: Exception) { null }
-            rows.add(AppRow(label, pkg, icon, bytes, lastUsedByPkg[pkg] ?: 0L))
+            if (bytes > 0L) apps.add(AppWeekRow(app, bytes, 0L))
         }
-        rows.sortByDescending { it.wifiBytes }
+        val lastUsed = lastUsed(context, weekStart, end)
+        val rows = apps.map { it.copy(lastUsedMillis = lastUsed[it.app.packageName] ?: 0L) }
+            .sortedByDescending { it.bytes }
 
-        // إجمالي كل يوم في الأسبوع (للعرض في تبويب ٧ أيام)
-        val days = ArrayList<DayRow>()
-        if (period == Period.WEEK) {
-            val day = Calendar.getInstance()
-            day.set(Calendar.HOUR_OF_DAY, 0)
-            day.set(Calendar.MINUTE, 0)
-            day.set(Calendar.SECOND, 0)
-            day.set(Calendar.MILLISECOND, 0)
-            day.add(Calendar.DAY_OF_YEAR, -6)
-            for (i in 0 until 7) {
-                val dayStart = day.timeInMillis
-                day.add(Calendar.DAY_OF_YEAR, 1)
-                val dayEnd = minOf(day.timeInMillis, end)
-                var total = 0L
-                try {
-                    val summary = nsm.querySummaryForDevice(
-                        ConnectivityManager.TYPE_WIFI, null, dayStart, dayEnd
-                    )
-                    total = summary.rxBytes + summary.txBytes
-                } catch (e: Exception) { /* اليوم ده من غير رقم */ }
-                days.add(DayRow(dayLabel(dayStart), total))
-            }
-        }
-
-        return Result(rows, days)
+        return WeekData(weekStart, days, rows)
     }
 }

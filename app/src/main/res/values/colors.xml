@@ -54,4 +54,16 @@
     <color name="rose_text">#FBEBF3</color>
     <color name="rose_text_dim">#D8A6C0</color>
     <color name="rose_tick">#5C3649</color>
+
+    <!-- جيتا 6: ليل بنفسجي بتوهج نيون وردي وسماوي -->
+    <color name="gta6_deep">#170C36</color>
+    <color name="gta6_dark">#21104A</color>
+    <color name="gta6_card">#2A1557</color>
+    <color name="gta6_track">#3C2070</color>
+    <color name="gta6_grad_b">#571A86</color>
+    <color name="gta6_accent">#FF3CAC</color>
+    <color name="gta6_accent_dark">#C9188C</color>
+    <color name="gta6_text">#FFF4FB</color>
+    <color name="gta6_text_dim">#C9A9E0</color>
+    <color name="gta6_tick">#5A3A92</color>
 </resources>

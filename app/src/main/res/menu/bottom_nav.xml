@@ -8,8 +8,4 @@
         android:id="@+id/nav_usage"
         android:icon="@drawable/ic_nav_usage"
         android:title="@string/nav_usage" />
-    <item
-        android:id="@+id/nav_history"
-        android:icon="@drawable/ic_nav_history"
-        android:title="@string/nav_history" />
 </menu>

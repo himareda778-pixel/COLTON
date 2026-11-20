@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="sea_deep">#06202E</color>
+    <color name="sea_dark">#0A2E40</color>
+    <color name="sea_card">#0E3A4E</color>
+    <color name="sea_track">#123E52</color>
+    <color name="sea_accent">#29B6D1</color>
+    <color name="sea_accent_dark">#1E88A8</color>
+    <color name="sea_text">#EAF6FA</color>
+    <color name="sea_text_dim">#9CCBDA</color>
+</resources>

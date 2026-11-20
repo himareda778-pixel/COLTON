@@ -537,27 +537,37 @@ class MainActivity : AppCompatActivity() {
             layoutParams = LinearLayout.LayoutParams(dp(26), LinearLayout.LayoutParams.MATCH_PARENT)
         })
 
+        // كل فترة بطاقة مريحة مستديرة زي التصميم المعتمد، مش سطر عاري
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            background = GradientDrawable().apply {
+                cornerRadius = dp(16).toFloat()
+                setColor(p.dark)
+                setStroke(dp(1), p.track)
+            }
+            setPadding(dp(12), dp(3), dp(12), dp(3))
+            layoutParams = LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
+            ).apply { bottomMargin = dp(7) }
         }
 
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(10), 0, dp(10))
+            setPadding(0, dp(11), 0, dp(11))
         }
         header.addView(TextView(this).apply {
             text = UsageHistory.hourRangeLabel(hour)
-            textSize = 13.5f
+            textSize = 15f
             setTypeface(typeface, android.graphics.Typeface.BOLD)
             setTextColor(p.text)
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            layoutParams = LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         })
-        header.addView(View(this).apply {
-            layoutParams = LinearLayout.LayoutParams(0, 1, 1f)
-        })
-        // نقاط ملونة صغيرة تلمّح للتطبيقات جوا الفترة
-        for ((app, _) in appsThisHour.take(4)) {
+        // نقاط ملونة صغيرة تلمّح للتطبيقات جوا الفترة (3 كحد أقصى عشان السطر ميزحمش)
+        for ((app, _) in appsThisHour.take(3)) {
             header.addView(View(this).apply {
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.OVAL
@@ -570,7 +580,7 @@ class MainActivity : AppCompatActivity() {
         }
         header.addView(TextView(this).apply {
             text = formatBytes(data.hourTotals[hour])
-            textSize = 13f
+            textSize = 13.5f
             setTypeface(typeface, android.graphics.Typeface.BOLD)
             setTextColor(p.accent)
             layoutParams = LinearLayout.LayoutParams(
@@ -579,10 +589,10 @@ class MainActivity : AppCompatActivity() {
         })
         header.addView(TextView(this).apply {
             text = if (expanded) "▾" else "▸"
-            textSize = 13f
+            textSize = 14f
             setTextColor(p.textDim)
             gravity = Gravity.CENTER
-            layoutParams = LinearLayout.LayoutParams(dp(24), LinearLayout.LayoutParams.WRAP_CONTENT)
+            layoutParams = LinearLayout.LayoutParams(dp(20), LinearLayout.LayoutParams.WRAP_CONTENT)
         })
         header.setOnClickListener {
             if (hour in expandedHours) expandedHours.remove(hour) else expandedHours.add(hour)
@@ -608,14 +618,14 @@ class MainActivity : AppCompatActivity() {
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = GradientDrawable().apply {
-                cornerRadius = dp(14).toFloat()
-                setColor(p.dark)
+                cornerRadius = dp(12).toFloat()
+                setColor(p.card)
                 setStroke(dp(1), p.track)
             }
-            setPadding(dp(12), dp(10), dp(12), dp(10))
+            setPadding(dp(10), dp(10), dp(10), dp(10))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = dp(10) }
+            ).apply { topMargin = dp(2); bottomMargin = dp(11) }
         }
         // فترات التسجيل الفعلية للساعة دي بالدقائق، زي ما النظام سجلها بالظبط
         val hourBuckets = data.buckets.filter {
@@ -627,17 +637,19 @@ class MainActivity : AppCompatActivity() {
             card.addView(LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(0, dp(3), 0, dp(3))
+                setPadding(0, dp(4), 0, dp(4))
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
                 addView(TextView(this.context).apply {
                     text = "🕐 " + UsageHistory.bucketRangeLabel(b.start, b.end)
-                    textSize = 11.5f
+                    textSize = 12.5f
                     setTextColor(p.textDim)
                     layoutParams = LinearLayout.LayoutParams(
                         0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
                 })
                 addView(TextView(this.context).apply {
                     text = formatBytes(b.bytes)
-                    textSize = 11.5f
+                    textSize = 12.5f
                     setTextColor(p.textDim)
                 })
             })
@@ -687,7 +699,9 @@ class MainActivity : AppCompatActivity() {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(5), 0, dp(5))
+            setPadding(0, dp(7), 0, dp(7))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         }
         if (icon != null) {
             row.addView(ImageView(this).apply {
@@ -697,7 +711,7 @@ class MainActivity : AppCompatActivity() {
         } else {
             row.addView(TextView(this).apply {
                 text = label.firstOrNull()?.toString() ?: "؟"
-                textSize = 11f
+                textSize = 11.5f
                 gravity = Gravity.CENTER
                 setTypeface(typeface, android.graphics.Typeface.BOLD)
                 setTextColor(Color.WHITE)
@@ -708,32 +722,31 @@ class MainActivity : AppCompatActivity() {
                 layoutParams = LinearLayout.LayoutParams(dp(22), dp(22))
             })
         }
+        // عمودا الاسم والقيمة بعرض ثابت عشان كل الأعمدة تشترك في نفس المساحة وتتقارن صح
         row.addView(TextView(this).apply {
             text = label
-            textSize = 12.5f
+            textSize = 13f
             setTextColor(p.text)
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { marginStart = dp(8) }
+            layoutParams = LinearLayout.LayoutParams(dp(80), LinearLayout.LayoutParams.WRAP_CONTENT)
+                .apply { marginStart = dp(6) }
         })
         row.addView(MiniBarView(this).apply {
             ratio = bytes.toFloat() / maxBytes.toFloat()
             fillColor = color
             trackColor = p.track
             layoutParams = LinearLayout.LayoutParams(
-                0, dp(6), 1f
-            ).apply { marginStart = dp(10) }
+                0, dp(8), 1f
+            ).apply { marginStart = dp(6) }
         })
         row.addView(TextView(this).apply {
             text = formatBytes(bytes)
             textSize = 12f
             setTypeface(typeface, android.graphics.Typeface.BOLD)
             setTextColor(p.accent)
-            gravity = Gravity.END
-            layoutParams = LinearLayout.LayoutParams(dp(76), LinearLayout.LayoutParams.WRAP_CONTENT)
-                .apply { marginStart = dp(8) }
+            layoutParams = LinearLayout.LayoutParams(dp(60), LinearLayout.LayoutParams.WRAP_CONTENT)
+                .apply { marginStart = dp(6) }
         })
         return row
     }

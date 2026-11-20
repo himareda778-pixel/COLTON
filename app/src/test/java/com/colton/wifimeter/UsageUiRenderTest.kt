@@ -20,7 +20,7 @@ import java.io.FileOutputStream
  * ببيانات تجريبية واضحة أنها fixture - ليست لقطة من جهاز حقيقي.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [34], qualifiers = "ar-rEG-ldrtl-xxhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class UsageUiRenderTest {
 
@@ -34,11 +34,12 @@ class UsageUiRenderTest {
         val totals = mapOf(0 to mb(300.0), 1 to mb(120.0), 9 to mb(85.0), 10 to mb(240.0),
             13 to gb(1.1), 14 to gb(1.9), 15 to mb(950.0), 20 to gb(2.4), 21 to gb(3.1), 22 to gb(1.2))
         for ((h, v) in totals) { hourTotals[h] = v; has[h] = true }
+        // فترتان لكل ساعة، كلتاهما تبدأن داخل الساعة، ومجموعها = إجمالي الساعة بالضبط
         val buckets = ArrayList<UsageHistory.BucketRec>()
         for ((h, v) in totals) {
             val s = dayStart + h * 3600_000L
-            buckets.add(UsageHistory.BucketRec(s, s + 3600_000L, v / 2))
-            buckets.add(UsageHistory.BucketRec(s + 3600_000L, s + 3600_000L + 1800_000L, v / 2))
+            buckets.add(UsageHistory.BucketRec(s, s + 35 * 60_000L, (v * 0.55).toLong()))
+            buckets.add(UsageHistory.BucketRec(s + 35 * 60_000L, s + 3600_000L, (v * 0.45).toLong()))
         }
         val yt = UsageHistory.AppInfo("YouTube", "com.google.android.youtube", null, 1001)
         val wa = UsageHistory.AppInfo("WhatsApp", "com.whatsapp", null, 1002)
@@ -78,7 +79,10 @@ class UsageUiRenderTest {
 
     private fun renderToPng(activity: MainActivity, file: File) {
         val root: View = activity.findViewById(R.id.drawerLayout)
-        val w = 1080; val h = 2340
+        // RTL صريح زي ما بيحصل على موبايل عربي (supportsRtl=true في المانيفست)
+        root.layoutDirection = View.LAYOUT_DIRECTION_RTL
+        // عرض حقيقي لموبايل 360dp بكثافة xxhdpi؛ الارتفاع ممدود لالتقاط كل المحتوى في المعاينة
+        val w = 1080; val h = 4400
         root.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY))
         root.layout(0, 0, w, h)
@@ -175,12 +179,13 @@ class UsageUiRenderTest {
         ctx.getSharedPreferences("colton_prefs", android.content.Context.MODE_PRIVATE)
             .edit().putString("theme_id", "gta6").commit()
         val activity = Robolectric.buildActivity(MainActivity::class.java).create().get()
+        // النمط يتعيّن قبل بناء الأزرار والرقائق عشان تعكس حالة الأسبوع زي مسار setMode الطبيعي
+        setPrivate(activity, "mode", Class.forName("com.colton.wifimeter.MainActivity\$Mode").enumConstants!![1])
         applyThemeDirectly(activity)
         activity.findViewById<View>(R.id.usageSection).visibility = View.VISIBLE
         activity.findViewById<View>(R.id.speedSection).visibility = View.GONE
         activity.findViewById<View>(R.id.permissionCard).visibility = View.GONE
         activity.findViewById<View>(R.id.usageDataContainer).visibility = View.VISIBLE
-        setPrivate(activity, "mode", Class.forName("com.colton.wifimeter.MainActivity\$Mode").enumConstants!![1])
         val week = fixtureWeek()
         setPrivate(activity, "cachedWeek", week)
         callPrivate(activity, "renderWeek", week)

@@ -31,7 +31,7 @@ class TimelineStripView(context: Context) : View(context) {
         super.onDraw(canvas)
         val cx = width / 2f
         val cy = height / 2f
-        val lineW = 2.5f * density
+        val lineW = 3f * density
         linePaint.shader = LinearGradient(
             0f, 0f, 0f, height.toFloat(),
             lineColorA, lineColorB, Shader.TileMode.CLAMP
@@ -42,9 +42,9 @@ class TimelineStripView(context: Context) : View(context) {
         ringPaint.color = dotColor
         ringPaint.alpha = 90
         ringPaint.strokeWidth = 2f * density
-        canvas.drawCircle(cx, cy, 6.5f * density, ringPaint)
+        canvas.drawCircle(cx, cy, 7.5f * density, ringPaint)
         dotPaint.color = dotColor
-        canvas.drawCircle(cx, cy, 3.5f * density, dotPaint)
+        canvas.drawCircle(cx, cy, 4f * density, dotPaint)
     }
 }
 

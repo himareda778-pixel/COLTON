@@ -157,9 +157,16 @@ object UsageHistory {
         return if (hour < 12) "$h12 ص" else "$h12 م"
     }
 
-    /** «من 1 ص لـ 2 ص» */
-    fun hourRangeLabel(hour: Int): String =
-        "من ${hourLabel(hour)} لـ ${hourLabel((hour + 1) % HOURS_IN_DAY)}"
+    /** «من 12 لـ 1 ص» - اللاحقة مرة واحدة لو الفترة كلها في نفس الوقت (ص/م)، ومرتين لو بتعبر الضهر. */
+    fun hourRangeLabel(hour: Int): String {
+        val next = (hour + 1) % HOURS_IN_DAY
+        val h12 = when (hour % 12) { 0 -> 12; else -> hour % 12 }
+        return if ((hour < 12) == (next < 12)) {
+            "من $h12 لـ ${hourLabel(next)}"
+        } else {
+            "من ${hourLabel(hour)} لـ ${hourLabel(next)}"
+        }
+    }
 
     /** «1:05 ص» - وقت بالدقائق بصيغة 12 ساعة. */
     fun minuteLabel(millis: Long): String {

@@ -339,14 +339,23 @@
                                 android:orientation="vertical"
                                 android:padding="16dp">
 
+                                <!-- الشهر والسنة واضحين فوق: بيتغيروا حسب الفترة المعروضة -->
+                                <TextView
+                                    android:id="@+id/tvMonthYear"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:textColor="@color/sea_accent"
+                                    android:textSize="17sp"
+                                    android:textStyle="bold" />
+
                                 <TextView
                                     android:id="@+id/tvSelectorLabel"
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
+                                    android:layout_marginTop="4dp"
                                     android:text="@string/usage_pick_day"
-                                    android:textColor="@color/sea_text"
-                                    android:textSize="14sp"
-                                    android:textStyle="bold" />
+                                    android:textColor="@color/sea_text_dim"
+                                    android:textSize="12sp" />
 
                                 <HorizontalScrollView
                                     android:id="@+id/selectorScroll"
@@ -427,67 +436,49 @@
                                     android:layout_marginBottom="10dp"
                                     android:background="@color/sea_track" />
 
-                                <!-- تفصيل الساعات (نمط اليوم): كل ساعة بتتفتح وتوري فتراتها بالدقائق وتطبيقاتها -->
+                                <!-- الخط الزمني (نمط اليوم): كل فترة تسجيل سطر مضغوط يتفتح ويعرض مداها وتطبيقاتها -->
                                 <LinearLayout
                                     android:id="@+id/hourBlock"
                                     android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
                                     android:orientation="vertical">
 
-                                    <TextView
-                                        android:layout_width="wrap_content"
-                                        android:layout_height="wrap_content"
-                                        android:text="@string/usage_hourly_header"
-                                        android:textColor="@color/sea_text"
-                                        android:textSize="15sp"
-                                        android:textStyle="bold" />
-
-                                    <TextView
-                                        android:layout_width="match_parent"
-                                        android:layout_height="wrap_content"
-                                        android:layout_marginTop="2dp"
-                                        android:text="@string/usage_hourly_hint"
-                                        android:textColor="@color/sea_text_dim"
-                                        android:textSize="11sp" />
-
                                     <LinearLayout
                                         android:layout_width="match_parent"
                                         android:layout_height="wrap_content"
                                         android:orientation="horizontal"
-                                        android:layout_marginTop="10dp">
+                                        android:gravity="center_vertical">
 
                                         <TextView
                                             android:layout_width="0dp"
                                             android:layout_weight="1"
                                             android:layout_height="wrap_content"
-                                            android:text="@string/usage_col_hour"
+                                            android:text="@string/usage_timeline_header"
+                                            android:textColor="@color/sea_text"
+                                            android:textSize="15sp"
+                                            android:textStyle="bold" />
+
+                                        <TextView
+                                            android:id="@+id/tvIntervalCount"
+                                            android:layout_width="wrap_content"
+                                            android:layout_height="wrap_content"
                                             android:textColor="@color/sea_text_dim"
                                             android:textSize="11sp" />
-
-                                        <TextView
-                                            android:layout_width="90dp"
-                                            android:layout_height="wrap_content"
-                                            android:text="@string/usage_col_bytes"
-                                            android:textColor="@color/sea_text_dim"
-                                            android:textSize="11sp"
-                                            android:gravity="center" />
-
-                                        <TextView
-                                            android:layout_width="24dp"
-                                            android:layout_height="wrap_content" />
                                     </LinearLayout>
 
-                                    <View
+                                    <TextView
                                         android:layout_width="match_parent"
-                                        android:layout_height="1dp"
-                                        android:layout_marginTop="6dp"
-                                        android:layout_marginBottom="6dp"
-                                        android:background="@color/sea_track" />
+                                        android:layout_height="wrap_content"
+                                        android:layout_marginTop="2dp"
+                                        android:text="@string/usage_timeline_hint"
+                                        android:textColor="@color/sea_text_dim"
+                                        android:textSize="11sp" />
 
                                     <LinearLayout
                                         android:id="@+id/hourRowsContainer"
                                         android:layout_width="match_parent"
                                         android:layout_height="wrap_content"
+                                        android:layout_marginTop="8dp"
                                         android:orientation="vertical" />
                                 </LinearLayout>
 

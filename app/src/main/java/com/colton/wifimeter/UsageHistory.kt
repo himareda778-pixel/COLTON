@@ -123,6 +123,34 @@ object UsageHistory {
         return "${a.get(Calendar.DAY_OF_MONTH)} - ${b.get(Calendar.DAY_OF_MONTH)}/${b.get(Calendar.MONTH) + 1}"
     }
 
+    private val MONTHS_AR = arrayOf(
+        "يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو",
+        "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"
+    )
+
+    /** «نوفمبر 2026» - اسم الشهر والسنة واضحين فوق الفترة المعروضة. */
+    fun monthYearLabel(millis: Long): String {
+        val cal = Calendar.getInstance()
+        cal.timeInMillis = millis
+        return "${MONTHS_AR[cal.get(Calendar.MONTH)]} ${cal.get(Calendar.YEAR)}"
+    }
+
+    /** عنوان الشهر لفترة ممتدة: نفس الشهر «نوفمبر 2026»، بين شهرين «أكتوبر - نوفمبر 2026». */
+    fun monthYearLabel(start: Long, endExclusive: Long): String {
+        val a = Calendar.getInstance().apply { timeInMillis = start }
+        val b = Calendar.getInstance().apply { timeInMillis = maxOf(start, endExclusive - 1) }
+        return if (a.get(Calendar.MONTH) == b.get(Calendar.MONTH) &&
+            a.get(Calendar.YEAR) == b.get(Calendar.YEAR)
+        ) {
+            monthYearLabel(start)
+        } else if (a.get(Calendar.YEAR) == b.get(Calendar.YEAR)) {
+            "${MONTHS_AR[a.get(Calendar.MONTH)]} - ${MONTHS_AR[b.get(Calendar.MONTH)]} ${a.get(Calendar.YEAR)}"
+        } else {
+            "${MONTHS_AR[a.get(Calendar.MONTH)]} ${a.get(Calendar.YEAR)} - " +
+                "${MONTHS_AR[b.get(Calendar.MONTH)]} ${b.get(Calendar.YEAR)}"
+        }
+    }
+
     /** «1 ص» / «2 م» بصيغة 12 ساعة. */
     fun hourLabel(hour: Int): String {
         val h12 = when (hour % 12) { 0 -> 12; else -> hour % 12 }

@@ -49,11 +49,12 @@ class UsageUiRenderTest {
             for (h in totals.keys) a[h] = f(h)
             return a
         }
+        // نسب مختلفة من ساعة لساعة عمدًا، عشان المعاينة ما توحيش بتوزيع ثابت مفيش في كود الإنتاج
         val appHours = listOf(
-            yt to hoursFor { h -> (hourTotals[h] * 0.45).toLong() },
-            tt to hoursFor { h -> (hourTotals[h] * 0.25).toLong() },
-            wa to hoursFor { h -> (hourTotals[h] * 0.18).toLong() },
-            gh to hoursFor { h -> (hourTotals[h] * 0.07).toLong() }
+            yt to hoursFor { h -> (hourTotals[h] * (0.30 + 0.05 * (h % 4))).toLong() },
+            tt to hoursFor { h -> (hourTotals[h] * (0.12 + 0.04 * (h % 3))).toLong() },
+            wa to hoursFor { h -> (hourTotals[h] * (0.08 + 0.03 * (h % 5))).toLong() },
+            gh to hoursFor { h -> (hourTotals[h] * (0.04 + 0.01 * (h % 2))).toLong() }
         )
         val lastUsed = mapOf("com.whatsapp" to now - 600_000L, "com.google.android.youtube" to now - 3600_000L)
         return UsageHistory.DayData(dayStart, hourTotals, has, appHours, lastUsed, buckets)
@@ -126,6 +127,13 @@ class UsageUiRenderTest {
         m.invoke(target)
     }
 
+    @Suppress("UNCHECKED_CAST")
+    private fun expandedHoursOf(activity: MainActivity): MutableSet<Int> {
+        val f = MainActivity::class.java.getDeclaredField("expandedHours")
+        f.isAccessible = true
+        return f.get(activity) as MutableSet<Int>
+    }
+
     @Test
     fun renderUsageDayGta6() {
         val ctx = org.robolectric.RuntimeEnvironment.getApplication()
@@ -141,6 +149,24 @@ class UsageUiRenderTest {
         setPrivate(activity, "cachedDay", day)
         callPrivate(activity, "renderDay", day)
         renderToPng(activity, File("/home/sandbox/COLTON/build/uitest/usage-day-gta6.png"))
+    }
+
+    @Test
+    fun renderUsageDayGta6Expanded() {
+        val ctx = org.robolectric.RuntimeEnvironment.getApplication()
+        ctx.getSharedPreferences("colton_prefs", android.content.Context.MODE_PRIVATE)
+            .edit().putString("theme_id", "gta6").commit()
+        val activity = Robolectric.buildActivity(MainActivity::class.java).create().get()
+        applyThemeDirectly(activity)
+        activity.findViewById<View>(R.id.usageSection).visibility = View.VISIBLE
+        activity.findViewById<View>(R.id.speedSection).visibility = View.GONE
+        activity.findViewById<View>(R.id.permissionCard).visibility = View.GONE
+        activity.findViewById<View>(R.id.usageDataContainer).visibility = View.VISIBLE
+        val day = fixtureDay()
+        expandedHoursOf(activity).add(13)
+        setPrivate(activity, "cachedDay", day)
+        callPrivate(activity, "renderDay", day)
+        renderToPng(activity, File("/home/sandbox/COLTON/build/uitest/usage-day-gta6-expanded.png"))
     }
 
     @Test

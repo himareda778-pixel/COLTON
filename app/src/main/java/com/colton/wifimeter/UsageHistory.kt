@@ -38,10 +38,13 @@ object UsageHistory {
     data class DayData(
         val dayStart: Long,
         val hourTotals: LongArray,                    // 24 ساعة، كل العمليات
+        val hourHasBucket: BooleanArray,              // هل النظام عنده تسجيل للساعة دي أصلا؟
         val appHours: List<Pair<AppInfo, LongArray>>, // لكل تطبيق 24 ساعة
         val lastUsedByPkg: Map<String, Long>
     ) {
         val total: Long get() = hourTotals.sum()
+        /** هل في أي تسجيل لليوم ده؟ لو لأ: صفر مش مؤكد، ممكن بيانات مش متاحة. */
+        val hasData: Boolean get() = hourHasBucket.any()
         fun appTotal(hours: LongArray): Long = hours.sum()
         /** اللي النظام وخدماته استهلكوه في الساعة دي (الإجمالي ناقص التطبيقات). */
         fun systemBytes(hour: Int): Long {
@@ -51,7 +54,7 @@ object UsageHistory {
         }
     }
 
-    data class DayTotalRow(val label: String, val dayStart: Long, val bytes: Long)
+    data class DayTotalRow(val label: String, val dayStart: Long, val bytes: Long, val hasData: Boolean)
     data class AppWeekRow(val app: AppInfo, val bytes: Long, val lastUsedMillis: Long)
     data class WeekData(
         val weekStart: Long,
@@ -175,16 +178,19 @@ object UsageHistory {
         val nsm = context.getSystemService(Context.NETWORK_STATS_SERVICE) as NetworkStatsManager
         val bucket = NetworkStats.Bucket()
 
-        // إجمالي كل ساعة (كل العمليات على الواي فاي)
+        // إجمالي كل ساعة (كل العمليات على الواي فاي) + علم وجود تسجيل
         val hourTotals = LongArray(HOURS_IN_DAY)
+        val hourHasBucket = BooleanArray(HOURS_IN_DAY)
         try {
             val stats = nsm.queryDetails(ConnectivityManager.TYPE_WIFI, null, dayStart, end)
             while (stats.hasNextBucket()) {
                 stats.getNextBucket(bucket)
-                hourTotals[hourIndexOf(dayStart, bucket.startTimeStamp)] += bucket.rxBytes + bucket.txBytes
+                val h = hourIndexOf(dayStart, bucket.startTimeStamp)
+                hourTotals[h] += bucket.rxBytes + bucket.txBytes
+                hourHasBucket[h] = true
             }
             stats.close()
-        } catch (e: Exception) { /* مفيش بيانات إجمالية: هتفضل أصفار */ }
+        } catch (e: Exception) { /* مفيش بيانات إجمالية: غير متاحة، مش صفر مؤكد */ }
 
         // تفصيل كل تطبيق بالساعة
         val appHours = ArrayList<Pair<AppInfo, LongArray>>()
@@ -206,7 +212,7 @@ object UsageHistory {
         }
         appHours.sortByDescending { it.second.sum() }
 
-        return DayData(dayStart, hourTotals, appHours, lastUsed(context, dayStart, end))
+        return DayData(dayStart, hourTotals, hourHasBucket, appHours, lastUsed(context, dayStart, end))
     }
 
     /** يقرا أسبوع: إجمالي كل يوم + إجمالي كل تطبيق في الفترة. خيط خلفية. */
@@ -217,17 +223,23 @@ object UsageHistory {
         val nsm = context.getSystemService(Context.NETWORK_STATS_SERVICE) as NetworkStatsManager
         val bucket = NetworkStats.Bucket()
 
-        // إجمالي كل يوم
+        // إجمالي كل يوم + علم وجود تسجيل (queryDetails عشان نفرّق بين صفر مؤكد وبيانات مش متاحة)
         val days = ArrayList<DayTotalRow>()
         var d = weekStart
         while (d < end) {
             val dEnd = minOf(d + DAY_MILLIS, end)
             var total = 0L
+            var hasData = false
             try {
-                val summary = nsm.querySummaryForDevice(ConnectivityManager.TYPE_WIFI, null, d, dEnd)
-                total = summary.rxBytes + summary.txBytes
-            } catch (e: Exception) { /* اليوم ده من غير رقم */ }
-            days.add(DayTotalRow(dayLabel(d), d, total))
+                val stats = nsm.queryDetails(ConnectivityManager.TYPE_WIFI, null, d, dEnd)
+                while (stats.hasNextBucket()) {
+                    stats.getNextBucket(bucket)
+                    total += bucket.rxBytes + bucket.txBytes
+                    hasData = true
+                }
+                stats.close()
+            } catch (e: Exception) { /* اليوم ده من غير بيانات */ }
+            days.add(DayTotalRow(dayLabel(d), d, total, hasData))
             d += DAY_MILLIS
         }
 

@@ -446,7 +446,8 @@ class MainActivity : AppCompatActivity() {
         hourChart.visibility = View.VISIBLE
 
         tvSelectedRange.text = UsageHistory.dayLabel(data.dayStart)
-        tvUsageBig.text = formatBytes(data.total)
+        // مهم: صفر من غير تسجيل ≠ صفر مؤكد. لو النظام مش محتفظ ببيانات اليوم نقولها بوضوح.
+        tvUsageBig.text = if (data.hasData) formatBytes(data.total) else "—"
         hourChart.setHours(data.hourTotals)
 
         var peakHour = -1
@@ -454,10 +455,10 @@ class MainActivity : AppCompatActivity() {
         for (h in 0 until UsageHistory.HOURS_IN_DAY) {
             if (data.hourTotals[h] > peakVal) { peakVal = data.hourTotals[h]; peakHour = h }
         }
-        tvPeak.text = if (peakHour >= 0) {
-            "أعلى استهلاك ${UsageHistory.hourRangeLabel(peakHour)} (${formatBytes(peakVal)})"
-        } else {
-            getString(R.string.usage_empty)
+        tvPeak.text = when {
+            !data.hasData -> getString(R.string.usage_no_data)
+            peakHour >= 0 -> "أعلى استهلاك ${UsageHistory.hourRangeLabel(peakHour)} (${formatBytes(peakVal)})"
+            else -> "مفيش استهلاك واي فاي اتسجل اليوم ده (صفر مؤكد من سجل النظام)."
         }
 
         refreshHourRows(data)
@@ -494,7 +495,8 @@ class MainActivity : AppCompatActivity() {
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         })
         header.addView(TextView(this).apply {
-            text = formatBytes(data.hourTotals[hour])
+            // «—» معناها مفيش تسجيل متاح للساعة دي (صفر استهلاك أو النظام مش محتفظ بيها)
+            text = if (data.hourHasBucket[hour]) formatBytes(data.hourTotals[hour]) else "—"
             textSize = 12f
             setTextColor(p.accent)
             gravity = Gravity.CENTER
@@ -602,13 +604,12 @@ class MainActivity : AppCompatActivity() {
         hourChart.visibility = View.GONE
 
         tvSelectedRange.text = "أسبوع ${UsageHistory.weekLabel(data.weekStart, selectedWeekEnd)}"
-        tvUsageBig.text = formatBytes(data.total)
-
-        val peakDay = data.days.maxByOrNull { it.bytes }
-        tvPeak.text = if (peakDay != null && peakDay.bytes > 0) {
-            "أكتر يوم: ${peakDay.label} (${formatBytes(peakDay.bytes)})"
-        } else {
-            getString(R.string.usage_empty)
+        tvUsageBig.text = if (data.days.any { it.hasData }) formatBytes(data.total) else "—"
+        val peakDay = data.days.filter { it.hasData }.maxByOrNull { it.bytes }
+        tvPeak.text = when {
+            data.days.none { it.hasData } -> getString(R.string.usage_no_data)
+            peakDay != null && peakDay.bytes > 0 -> "أكتر يوم: ${peakDay.label} (${formatBytes(peakDay.bytes)})"
+            else -> "مفيش استهلاك واي فاي اتسجل في الأسبوع ده (صفر مؤكد من سجل النظام)."
         }
 
         dayRowsContainer.removeAllViews()
@@ -626,7 +627,7 @@ class MainActivity : AppCompatActivity() {
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             })
             row.addView(TextView(this).apply {
-                text = formatBytes(day.bytes)
+                text = if (day.hasData) formatBytes(day.bytes) else "—"
                 textSize = 13f
                 setTextColor(p.accent)
                 layoutParams = LinearLayout.LayoutParams(

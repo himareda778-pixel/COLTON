@@ -27,7 +27,7 @@ class HourChartView @JvmOverloads constructor(
     private val stubPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textAlign = Paint.Align.CENTER
-        textSize = 24f
+        textSize = 9f * resources.displayMetrics.density
     }
     private val rect = RectF()
 

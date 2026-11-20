@@ -9,15 +9,17 @@ import android.util.AttributeSet
 import android.view.View
 
 /**
- * رسم بياني بسيط لاستهلاك الواي فاي بالساعة: 24 عمود،
- * أعلى ساعة بتتلون باللون الكامل والباقي أفتح درجة.
+ * رسم بياني للاستهلاك: أعمدة بعدد الفترات المعروضة
+ * (24 ساعة في نمط اليوم، 7 أيام في نمط الأسبوع).
+ * أعلى عمود بيتلون باللون الكامل والباقي أفتح درجة.
  */
 class HourChartView @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null
 ) : View(context, attrs) {
 
-    private var hours = LongArray(24)
+    private var bars = LongArray(24)
+    private var labels: List<String>? = null
     private var trackColor = Color.parseColor("#123E52")
     private var accentColor = Color.parseColor("#29B6D1")
     private var dimColor = Color.parseColor("#9CCBDA")
@@ -31,8 +33,17 @@ class HourChartView @JvmOverloads constructor(
     }
     private val rect = RectF()
 
+    /** نمط اليوم: 24 ساعة بعلامات ثابتة. */
     fun setHours(data: LongArray) {
-        hours = data.copyOf(24)
+        bars = data.copyOf(24)
+        labels = null
+        invalidate()
+    }
+
+    /** أي عدد فترات مع علامة تحت كل عمود. */
+    fun setBars(values: LongArray, barLabels: List<String>) {
+        bars = values.copyOf()
+        labels = barLabels
         invalidate()
     }
 
@@ -52,21 +63,21 @@ class HourChartView @JvmOverloads constructor(
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        val n = 24
+        val n = bars.size
+        if (n == 0) return
         val labelSpace = 34f
         val baseline = height - labelSpace
         val usableH = baseline - 12f
         if (usableH <= 0f) return
         val slotW = width.toFloat() / n
-        val barW = slotW * 0.52f
+        val barW = slotW * if (n <= 8) 0.46f else 0.52f
         val radius = barW / 3f
-        val maxV = hours.maxOrNull() ?: 0L
+        val maxV = bars.maxOrNull() ?: 0L
 
-        for (h in 0 until n) {
-            val v = hours[h]
-            val cx = h * slotW + slotW / 2f
+        for (i in 0 until n) {
+            val v = bars[i]
+            val cx = i * slotW + slotW / 2f
             if (v <= 0L) {
-                // ساعة صفر: خط صغير بس من لون المسار
                 rect.set(cx - barW / 2f, baseline - 4f, cx + barW / 2f, baseline)
                 canvas.drawRoundRect(rect, radius, radius, stubPaint)
             } else {
@@ -76,11 +87,20 @@ class HourChartView @JvmOverloads constructor(
             }
         }
 
-        // علامات ساعات: 12 ص - 6 ص - 12 م - 6 م
-        val marks = intArrayOf(0, 6, 12, 18)
-        for (m in marks) {
-            val cx = m * slotW + slotW / 2f
-            canvas.drawText(UsageHistory.hourLabel(m), cx, height - 8f, labelPaint)
+        val custom = labels
+        if (custom != null) {
+            for (i in custom.indices) {
+                val cx = i * slotW + slotW / 2f
+                canvas.drawText(custom[i], cx, height - 8f, labelPaint)
+            }
+        } else {
+            // علامات ساعات: 12 ص - 6 ص - 12 م - 6 م
+            val marks = intArrayOf(0, 6, 12, 18)
+            for (m in marks) {
+                if (m >= n) break
+                val cx = m * slotW + slotW / 2f
+                canvas.drawText(UsageHistory.hourLabel(m), cx, height - 8f, labelPaint)
+            }
         }
     }
 }

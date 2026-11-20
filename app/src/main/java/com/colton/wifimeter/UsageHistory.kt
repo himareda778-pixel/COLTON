@@ -34,13 +34,17 @@ object UsageHistory {
         val uid: Int
     )
 
-    /** بيانات يوم واحد: إجمالي كل ساعة + استهلاك كل تطبيق في كل ساعة. */
+    /** فترة تسجيل فعلية من النظام: بدايتها ونهايتها بالدقيقة زي ما النظام سجلها. */
+    data class BucketRec(val start: Long, val end: Long, val bytes: Long)
+
+    /** بيانات يوم واحد: إجمالي كل ساعة + فترات التسجيل الفعلية + استهلاك كل تطبيق في كل ساعة. */
     data class DayData(
         val dayStart: Long,
         val hourTotals: LongArray,                    // 24 ساعة، كل العمليات
         val hourHasBucket: BooleanArray,              // هل النظام عنده تسجيل للساعة دي أصلا؟
         val appHours: List<Pair<AppInfo, LongArray>>, // لكل تطبيق 24 ساعة
-        val lastUsedByPkg: Map<String, Long>
+        val lastUsedByPkg: Map<String, Long>,
+        val buckets: List<BucketRec>                  // فترات النظام الفعلية (بدقتها الأصلية)
     ) {
         val total: Long get() = hourTotals.sum()
         /** هل في أي تسجيل لليوم ده؟ لو لأ: صفر مش مؤكد، ممكن بيانات مش متاحة. */
@@ -129,6 +133,20 @@ object UsageHistory {
     fun hourRangeLabel(hour: Int): String =
         "من ${hourLabel(hour)} لـ ${hourLabel((hour + 1) % HOURS_IN_DAY)}"
 
+    /** «1:05 ص» - وقت بالدقائق بصيغة 12 ساعة. */
+    fun minuteLabel(millis: Long): String {
+        val cal = Calendar.getInstance()
+        cal.timeInMillis = millis
+        val h = cal.get(Calendar.HOUR_OF_DAY)
+        val h12 = when (h % 12) { 0 -> 12; else -> h % 12 }
+        val suffix = if (h < 12) "ص" else "م"
+        return String.format(java.util.Locale.US, "%d:%02d %s", h12, cal.get(Calendar.MINUTE), suffix)
+    }
+
+    /** «من 12:00 ص لـ 1:00 ص» - مدى فترة التسجيل الفعلية بالدقائق. */
+    fun bucketRangeLabel(start: Long, end: Long): String =
+        "من ${minuteLabel(start)} لـ ${minuteLabel(end)}"
+
     private fun launcherApps(context: Context): List<AppInfo> {
         val pm = context.packageManager
         val launchIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
@@ -181,13 +199,16 @@ object UsageHistory {
         // إجمالي كل ساعة (كل العمليات على الواي فاي) + علم وجود تسجيل
         val hourTotals = LongArray(HOURS_IN_DAY)
         val hourHasBucket = BooleanArray(HOURS_IN_DAY)
+        val buckets = ArrayList<BucketRec>()
         try {
             val stats = nsm.queryDetails(ConnectivityManager.TYPE_WIFI, null, dayStart, end)
             while (stats.hasNextBucket()) {
                 stats.getNextBucket(bucket)
                 val h = hourIndexOf(dayStart, bucket.startTimeStamp)
-                hourTotals[h] += bucket.rxBytes + bucket.txBytes
+                val bytes = bucket.rxBytes + bucket.txBytes
+                hourTotals[h] += bytes
                 hourHasBucket[h] = true
+                buckets.add(BucketRec(bucket.startTimeStamp, bucket.endTimeStamp, bytes))
             }
             stats.close()
         } catch (e: Exception) { /* مفيش بيانات إجمالية: غير متاحة، مش صفر مؤكد */ }
@@ -212,7 +233,7 @@ object UsageHistory {
         }
         appHours.sortByDescending { it.second.sum() }
 
-        return DayData(dayStart, hourTotals, hourHasBucket, appHours, lastUsed(context, dayStart, end))
+        return DayData(dayStart, hourTotals, hourHasBucket, appHours, lastUsed(context, dayStart, end), buckets)
     }
 
     /** يقرا أسبوع: إجمالي كل يوم + إجمالي كل تطبيق في الفترة. خيط خلفية. */

@@ -62,9 +62,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvUsageBig: TextView
     private lateinit var hourChart: HourChartView
     private lateinit var tvPeak: TextView
-    private lateinit var hourlyCard: View
+    private lateinit var hourBlock: View
     private lateinit var hourRowsContainer: LinearLayout
-    private lateinit var daysCard: View
+    private lateinit var dayBlock: View
     private lateinit var dayRowsContainer: LinearLayout
     private lateinit var appRowsContainer: LinearLayout
     private lateinit var tvUsageStatus: TextView
@@ -111,9 +111,9 @@ class MainActivity : AppCompatActivity() {
         tvUsageBig = findViewById(R.id.tvUsageBig)
         hourChart = findViewById(R.id.hourChart)
         tvPeak = findViewById(R.id.tvPeak)
-        hourlyCard = findViewById(R.id.hourlyCard)
+        hourBlock = findViewById(R.id.hourBlock)
         hourRowsContainer = findViewById(R.id.hourRowsContainer)
-        daysCard = findViewById(R.id.daysCard)
+        dayBlock = findViewById(R.id.dayBlock)
         dayRowsContainer = findViewById(R.id.dayRowsContainer)
         appRowsContainer = findViewById(R.id.appRowsContainer)
         tvUsageStatus = findViewById(R.id.tvUsageStatus)
@@ -441,9 +441,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun renderDay(data: UsageHistory.DayData) {
-        hourlyCard.visibility = View.VISIBLE
-        daysCard.visibility = View.GONE
-        hourChart.visibility = View.VISIBLE
+        hourBlock.visibility = View.VISIBLE
+        dayBlock.visibility = View.GONE
 
         tvSelectedRange.text = UsageHistory.dayLabel(data.dayStart)
         // مهم: صفر من غير تسجيل ≠ صفر مؤكد. لو النظام مش محتفظ ببيانات اليوم نقولها بوضوح.
@@ -461,6 +460,11 @@ class MainActivity : AppCompatActivity() {
             else -> "مفيش استهلاك واي فاي اتسجل اليوم ده (صفر مؤكد من سجل النظام)."
         }
 
+        if (expandedHours.isEmpty()) {
+            for (h in 0 until UsageHistory.HOURS_IN_DAY) {
+                if (data.hourHasBucket[h]) expandedHours.add(h)
+            }
+        }
         refreshHourRows(data)
         renderDayApps(data)
         tvUsageStatus.text = ""
@@ -520,6 +524,15 @@ class MainActivity : AppCompatActivity() {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(14), 0, 0, dp(6))
             }
+            // فترات التسجيل الفعلية للساعة دي بالدقائق، زي ما النظام سجلها بالظبط
+            val hourBuckets = data.buckets.filter {
+                java.util.Calendar.getInstance().apply { timeInMillis = it.start }
+                    .get(java.util.Calendar.HOUR_OF_DAY) == hour &&
+                    UsageHistory.dayStartOf(it.start) == data.dayStart
+            }
+            for (b in hourBuckets) {
+                sub.addView(makeBucketRow(b))
+            }
             val appsThisHour = data.appHours
                 .filter { it.second[hour] > 0L }
                 .sortedByDescending { it.second[hour] }
@@ -548,6 +561,30 @@ class MainActivity : AppCompatActivity() {
         }
         wrap.addView(divider)
         return wrap
+    }
+
+    /** صف فترة تسجيل فعلية: مدى الوقت بالدقائق واستهلاكها، بدون أي تقريب مننا. */
+    private fun makeBucketRow(bucket: UsageHistory.BucketRec): View {
+        val p = ThemeManager.current(this)
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(4), 0, dp(4))
+        }
+        row.addView(TextView(this).apply {
+            text = "🕐 " + UsageHistory.bucketRangeLabel(bucket.start, bucket.end)
+            textSize = 12f
+            setTextColor(p.textDim)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        row.addView(TextView(this).apply {
+            text = formatBytes(bucket.bytes)
+            textSize = 12f
+            setTextColor(p.textDim)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        })
+        return row
     }
 
     /** صف تطبيق مصغر داخل الساعة المفتوحة. */
@@ -599,9 +636,16 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun renderWeek(data: UsageHistory.WeekData) {
-        hourlyCard.visibility = View.GONE
-        daysCard.visibility = View.VISIBLE
-        hourChart.visibility = View.GONE
+        hourBlock.visibility = View.GONE
+        dayBlock.visibility = View.VISIBLE
+
+        // رسم الأسبوع: عمود لكل يوم بعلامة رقمه، في نفس البطاقة الموحدة
+        val dayBars = LongArray(data.days.size) { i -> data.days[i].bytes }
+        val dayMarkLabels = data.days.map { row ->
+            val cal = java.util.Calendar.getInstance().apply { timeInMillis = row.dayStart }
+            cal.get(java.util.Calendar.DAY_OF_MONTH).toString()
+        }
+        hourChart.setBars(dayBars, dayMarkLabels)
 
         tvSelectedRange.text = "أسبوع ${UsageHistory.weekLabel(data.weekStart, selectedWeekEnd)}"
         tvUsageBig.text = if (data.days.any { it.hasData }) formatBytes(data.total) else "—"

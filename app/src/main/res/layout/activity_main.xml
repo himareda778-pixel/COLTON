@@ -205,7 +205,7 @@
                 </LinearLayout>
             </ScrollView>
 
-            <!-- قسم الاستهلاك: بالساعة لكل يوم + أسبوع، مع فهرس أيام الشهر -->
+            <!-- قسم الاستهلاك: كل حاجة في مكان واحد -->
             <ScrollView
                 android:id="@+id/usageSection"
                 android:layout_width="match_parent"
@@ -365,8 +365,9 @@
                             </LinearLayout>
                         </com.google.android.material.card.MaterialCardView>
 
-                        <!-- ملخص الفترة المختارة -->
+                        <!-- البطاقة الموحدة: الإجمالي + الرسم + الساعات/الأيام + التطبيقات في مكان واحد -->
                         <com.google.android.material.card.MaterialCardView
+                            android:id="@+id/unifiedCard"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="12dp"
@@ -418,191 +419,184 @@
                                     android:layout_marginTop="8dp"
                                     android:textColor="@color/sea_text_dim"
                                     android:textSize="12sp" />
-                            </LinearLayout>
-                        </com.google.android.material.card.MaterialCardView>
-
-                        <!-- جدول الساعات (نمط اليوم) -->
-                        <com.google.android.material.card.MaterialCardView
-                            android:id="@+id/hourlyCard"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="12dp"
-                            app:cardBackgroundColor="@color/sea_card"
-                            app:cardCornerRadius="20dp"
-                            app:cardElevation="0dp">
-
-                            <LinearLayout
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:orientation="vertical"
-                                android:padding="20dp">
-
-                                <TextView
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:text="@string/usage_hourly_header"
-                                    android:textColor="@color/sea_text"
-                                    android:textSize="15sp"
-                                    android:textStyle="bold" />
-
-                                <LinearLayout
-                                    android:layout_width="match_parent"
-                                    android:layout_height="wrap_content"
-                                    android:orientation="horizontal"
-                                    android:layout_marginTop="10dp">
-
-                                    <TextView
-                                        android:layout_width="0dp"
-                                        android:layout_weight="1"
-                                        android:layout_height="wrap_content"
-                                        android:text="@string/usage_col_hour"
-                                        android:textColor="@color/sea_text_dim"
-                                        android:textSize="11sp" />
-
-                                    <TextView
-                                        android:layout_width="90dp"
-                                        android:layout_height="wrap_content"
-                                        android:text="@string/usage_col_bytes"
-                                        android:textColor="@color/sea_text_dim"
-                                        android:textSize="11sp"
-                                        android:gravity="center" />
-
-                                    <TextView
-                                        android:layout_width="24dp"
-                                        android:layout_height="wrap_content" />
-                                </LinearLayout>
 
                                 <View
                                     android:layout_width="match_parent"
                                     android:layout_height="1dp"
-                                    android:layout_marginTop="6dp"
-                                    android:layout_marginBottom="6dp"
+                                    android:layout_marginTop="14dp"
+                                    android:layout_marginBottom="10dp"
                                     android:background="@color/sea_track" />
 
+                                <!-- تفصيل الساعات (نمط اليوم): كل ساعة بتتفتح وتوري فتراتها بالدقائق وتطبيقاتها -->
                                 <LinearLayout
-                                    android:id="@+id/hourRowsContainer"
+                                    android:id="@+id/hourBlock"
                                     android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
-                                    android:orientation="vertical" />
-                            </LinearLayout>
-                        </com.google.android.material.card.MaterialCardView>
+                                    android:orientation="vertical">
 
-                        <!-- جدول الأيام (نمط الأسبوع) -->
-                        <com.google.android.material.card.MaterialCardView
-                            android:id="@+id/daysCard"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="12dp"
-                            android:visibility="gone"
-                            app:cardBackgroundColor="@color/sea_card"
-                            app:cardCornerRadius="20dp"
-                            app:cardElevation="0dp">
+                                    <TextView
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:text="@string/usage_hourly_header"
+                                        android:textColor="@color/sea_text"
+                                        android:textSize="15sp"
+                                        android:textStyle="bold" />
 
-                            <LinearLayout
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:orientation="vertical"
-                                android:padding="20dp">
+                                    <TextView
+                                        android:layout_width="match_parent"
+                                        android:layout_height="wrap_content"
+                                        android:layout_marginTop="2dp"
+                                        android:text="@string/usage_hourly_hint"
+                                        android:textColor="@color/sea_text_dim"
+                                        android:textSize="11sp" />
 
-                                <TextView
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:text="@string/usage_days_header"
-                                    android:textColor="@color/sea_text"
-                                    android:textSize="15sp"
-                                    android:textStyle="bold" />
+                                    <LinearLayout
+                                        android:layout_width="match_parent"
+                                        android:layout_height="wrap_content"
+                                        android:orientation="horizontal"
+                                        android:layout_marginTop="10dp">
 
+                                        <TextView
+                                            android:layout_width="0dp"
+                                            android:layout_weight="1"
+                                            android:layout_height="wrap_content"
+                                            android:text="@string/usage_col_hour"
+                                            android:textColor="@color/sea_text_dim"
+                                            android:textSize="11sp" />
+
+                                        <TextView
+                                            android:layout_width="90dp"
+                                            android:layout_height="wrap_content"
+                                            android:text="@string/usage_col_bytes"
+                                            android:textColor="@color/sea_text_dim"
+                                            android:textSize="11sp"
+                                            android:gravity="center" />
+
+                                        <TextView
+                                            android:layout_width="24dp"
+                                            android:layout_height="wrap_content" />
+                                    </LinearLayout>
+
+                                    <View
+                                        android:layout_width="match_parent"
+                                        android:layout_height="1dp"
+                                        android:layout_marginTop="6dp"
+                                        android:layout_marginBottom="6dp"
+                                        android:background="@color/sea_track" />
+
+                                    <LinearLayout
+                                        android:id="@+id/hourRowsContainer"
+                                        android:layout_width="match_parent"
+                                        android:layout_height="wrap_content"
+                                        android:orientation="vertical" />
+                                </LinearLayout>
+
+                                <!-- تفصيل الأيام (نمط الأسبوع) -->
                                 <LinearLayout
-                                    android:id="@+id/dayRowsContainer"
+                                    android:id="@+id/dayBlock"
                                     android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
                                     android:orientation="vertical"
-                                    android:layout_marginTop="8dp" />
-
-                                <TextView
-                                    android:layout_width="match_parent"
-                                    android:layout_height="wrap_content"
-                                    android:layout_marginTop="8dp"
-                                    android:text="@string/usage_days_hint"
-                                    android:textColor="@color/sea_text_dim"
-                                    android:textSize="11sp" />
-                            </LinearLayout>
-                        </com.google.android.material.card.MaterialCardView>
-
-                        <!-- جدول التطبيقات -->
-                        <com.google.android.material.card.MaterialCardView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="12dp"
-                            app:cardBackgroundColor="@color/sea_card"
-                            app:cardCornerRadius="20dp"
-                            app:cardElevation="0dp">
-
-                            <LinearLayout
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:orientation="vertical"
-                                android:padding="20dp">
-
-                                <TextView
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:text="@string/usage_apps_header"
-                                    android:textColor="@color/sea_text"
-                                    android:textSize="15sp"
-                                    android:textStyle="bold" />
-
-                                <LinearLayout
-                                    android:layout_width="match_parent"
-                                    android:layout_height="wrap_content"
-                                    android:orientation="horizontal"
-                                    android:layout_marginTop="10dp">
+                                    android:visibility="gone">
 
                                     <TextView
-                                        android:layout_width="26dp"
+                                        android:layout_width="wrap_content"
                                         android:layout_height="wrap_content"
-                                        android:text="#"
-                                        android:textColor="@color/sea_text_dim"
-                                        android:textSize="11sp"
-                                        android:gravity="center" />
+                                        android:text="@string/usage_days_header"
+                                        android:textColor="@color/sea_text"
+                                        android:textSize="15sp"
+                                        android:textStyle="bold" />
+
+                                    <LinearLayout
+                                        android:id="@+id/dayRowsContainer"
+                                        android:layout_width="match_parent"
+                                        android:layout_height="wrap_content"
+                                        android:orientation="vertical"
+                                        android:layout_marginTop="8dp" />
 
                                     <TextView
-                                        android:layout_width="0dp"
-                                        android:layout_weight="1"
+                                        android:layout_width="match_parent"
                                         android:layout_height="wrap_content"
-                                        android:text="@string/usage_col_app"
+                                        android:layout_marginTop="8dp"
+                                        android:text="@string/usage_days_hint"
                                         android:textColor="@color/sea_text_dim"
                                         android:textSize="11sp" />
-
-                                    <TextView
-                                        android:layout_width="82dp"
-                                        android:layout_height="wrap_content"
-                                        android:text="@string/usage_col_bytes"
-                                        android:textColor="@color/sea_text_dim"
-                                        android:textSize="11sp"
-                                        android:gravity="center" />
-
-                                    <TextView
-                                        android:layout_width="86dp"
-                                        android:layout_height="wrap_content"
-                                        android:text="@string/usage_col_last"
-                                        android:textColor="@color/sea_text_dim"
-                                        android:textSize="11sp"
-                                        android:gravity="end" />
                                 </LinearLayout>
 
                                 <View
                                     android:layout_width="match_parent"
                                     android:layout_height="1dp"
-                                    android:layout_marginTop="6dp"
-                                    android:layout_marginBottom="6dp"
+                                    android:layout_marginTop="10dp"
+                                    android:layout_marginBottom="10dp"
                                     android:background="@color/sea_track" />
 
+                                <!-- إجمالي التطبيقات في نفس الفترة -->
                                 <LinearLayout
-                                    android:id="@+id/appRowsContainer"
+                                    android:id="@+id/appBlock"
                                     android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
-                                    android:orientation="vertical" />
+                                    android:orientation="vertical">
+
+                                    <TextView
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:text="@string/usage_apps_header"
+                                        android:textColor="@color/sea_text"
+                                        android:textSize="15sp"
+                                        android:textStyle="bold" />
+
+                                    <LinearLayout
+                                        android:layout_width="match_parent"
+                                        android:layout_height="wrap_content"
+                                        android:orientation="horizontal"
+                                        android:layout_marginTop="10dp">
+
+                                        <TextView
+                                            android:layout_width="26dp"
+                                            android:layout_height="wrap_content"
+                                            android:text="#"
+                                            android:textColor="@color/sea_text_dim"
+                                            android:textSize="11sp"
+                                            android:gravity="center" />
+
+                                        <TextView
+                                            android:layout_width="0dp"
+                                            android:layout_weight="1"
+                                            android:layout_height="wrap_content"
+                                            android:text="@string/usage_col_app"
+                                            android:textColor="@color/sea_text_dim"
+                                            android:textSize="11sp" />
+
+                                        <TextView
+                                            android:layout_width="82dp"
+                                            android:layout_height="wrap_content"
+                                            android:text="@string/usage_col_bytes"
+                                            android:textColor="@color/sea_text_dim"
+                                            android:textSize="11sp"
+                                            android:gravity="center" />
+
+                                        <TextView
+                                            android:layout_width="86dp"
+                                            android:layout_height="wrap_content"
+                                            android:text="@string/usage_col_last"
+                                            android:textColor="@color/sea_text_dim"
+                                            android:textSize="11sp"
+                                            android:gravity="end" />
+                                    </LinearLayout>
+
+                                    <View
+                                        android:layout_width="match_parent"
+                                        android:layout_height="1dp"
+                                        android:layout_marginTop="6dp"
+                                        android:layout_marginBottom="6dp"
+                                        android:background="@color/sea_track" />
+
+                                    <LinearLayout
+                                        android:id="@+id/appRowsContainer"
+                                        android:layout_width="match_parent"
+                                        android:layout_height="wrap_content"
+                                        android:orientation="vertical" />
+                                </LinearLayout>
 
                                 <TextView
                                     android:id="@+id/tvUsageStatus"
@@ -613,22 +607,22 @@
                                     android:textColor="@color/sea_text_dim"
                                     android:textSize="13sp"
                                     android:gravity="center" />
+
+                                <TextView
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="12dp"
+                                    android:text="@string/usage_note_detail"
+                                    android:textColor="@color/sea_text_dim"
+                                    android:textSize="11sp" />
                             </LinearLayout>
                         </com.google.android.material.card.MaterialCardView>
-
-                        <TextView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="12dp"
-                            android:text="@string/usage_note_detail"
-                            android:textColor="@color/sea_text_dim"
-                            android:textSize="11sp" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnRefresh"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="10dp"
+                            android:layout_marginTop="12dp"
                             android:text="@string/refresh_usage"
                             style="@style/Widget.Material3.Button.OutlinedButton"
                             android:textColor="@color/sea_accent"
@@ -699,7 +693,7 @@
             android:background="@color/sea_track" />
 
         <TextView
-            android:layout_width="match_parent"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/drawer_note"
             android:textColor="@color/sea_text_dim"

@@ -6,6 +6,8 @@ import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
+import androidx.appcompat.content.res.AppCompatResources
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -130,10 +132,17 @@ object ThemeManager {
         val p = current(activity)
         activity.window.statusBarColor = p.deep
         activity.window.navigationBarColor = p.deep
-        root.background = GradientDrawable(
+        val gradient = GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
             intArrayOf(p.gradA, p.gradB)
         )
+        if (p.id == "gta6") {
+            // لمسة جيتا 6: ظلال نخيل خفيفة فوق تدرج الليل النيون (رسم أصلي، مش أصول اللعبة)
+            val palms = AppCompatResources.getDrawable(activity, R.drawable.bg_palms)
+            root.background = if (palms != null) LayerDrawable(arrayOf(gradient, palms)) else gradient
+        } else {
+            root.background = gradient
+        }
         drawerPanel.setBackgroundColor(p.dark)
         menuButton.setColorFilter(p.accent)
         recolor(root, p)

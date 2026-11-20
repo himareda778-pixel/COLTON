@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ظلال نخيل أصلية مرسومة لثيم «جيتا 6»: خفيفة في الخلفية، مش عنصر بارز -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="360dp"
+    android:height="640dp"
+    android:viewportWidth="360"
+    android:viewportHeight="640">
+
+    <!-- نخلة شمال: جذع -->
+    <path
+        android:pathData="M60,640 Q78,560 95,472"
+        android:strokeColor="#590B0524"
+        android:strokeWidth="12"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000" />
+    <!-- نخلة شمال: سعف -->
+    <path
+        android:pathData="M95,472 Q55,470 28,500"
+        android:strokeColor="#590B0524"
+        android:strokeWidth="9"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000" />
+    <path
+        android:pathData="M95,472 Q58,448 30,442"
+        android:strokeColor="#590B0524"
+        android:strokeWidth="9"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000" />
+    <path
+        android:pathData="M95,472 Q80,432 60,412"
+        android:strokeColor="#590B0524"
+        android:strokeWidth="9"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000" />
+    <path
+        android:pathData="M95,472 Q112,432 138,416"
+        android:strokeColor="#590B0524"
+        android:strokeWidth="9"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000" />
+    <path
+        android:pathData="M95,472 Q132,452 162,456"
+        android:strokeColor="#590B0524"
+        android:strokeWidth="9"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000" />
+    <path
+        android:pathData="M95,472 Q135,478 158,506"
+        android:strokeColor="#590B0524"
+        android:strokeWidth="9"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000" />
+
+    <!-- نخلة يمين أصغر: جذع -->
+    <path
+        android:pathData="M300,640 Q288,580 272,520"
+        android:strokeColor="#4D0B0524"
+        android:strokeWidth="10"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000" />
+    <!-- نخلة يمين: سعف -->
+    <path
+        android:pathData="M272,520 Q240,518 216,540"
+        android:strokeColor="#4D0B0524"
+        android:strokeWidth="8"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000" />
+    <path
+        android:pathData="M272,520 Q244,500 222,496"
+        android:strokeColor="#4D0B0524"
+        android:strokeWidth="8"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000" />
+    <path
+        android:pathData="M272,520 Q262,488 246,472"
+        android:strokeColor="#4D0B0524"
+        android:strokeWidth="8"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000" />
+    <path
+        android:pathData="M272,520 Q288,486 308,474"
+        android:strokeColor="#4D0B0524"
+        android:strokeWidth="8"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000" />
+    <path
+        android:pathData="M272,520 Q300,506 326,510"
+        android:strokeColor="#4D0B0524"
+        android:strokeWidth="8"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000" />
+    <path
+        android:pathData="M272,520 Q304,524 322,546"
+        android:strokeColor="#4D0B0524"
+        android:strokeWidth="8"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000" />
+</vector>

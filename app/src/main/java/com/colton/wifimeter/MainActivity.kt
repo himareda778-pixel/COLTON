@@ -1,173 +1,86 @@
 package com.colton.wifimeter
 
-import android.content.Context
-import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
+import android.content.res.ColorStateList
 import android.os.Bundle
 import android.view.Gravity
-import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
-import android.widget.Button
-import android.widget.ImageButton
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
-import androidx.drawerlayout.widget.DrawerLayout
-import androidx.lifecycle.lifecycleScope
 import com.google.android.material.bottomnavigation.BottomNavigationView
-import com.google.android.material.button.MaterialButton
-import java.util.Locale
 
 class MainActivity : AppCompatActivity() {
-    private lateinit var drawerLayout: DrawerLayout
-    private lateinit var gauge: GaugeView
-    private lateinit var tvPing: TextView
-    private lateinit var tvDownload: TextView
-    private lateinit var tvUpload: TextView
-    private lateinit var tvStatus: TextView
-    private lateinit var tvBest: TextView
-    private lateinit var btnStart: MaterialButton
-    private lateinit var bottomNav: BottomNavigationView
-    private lateinit var btnMenu: ImageButton
-    internal lateinit var consumption: ConsumptionController
-    private var testRunning = false
-    private val prefs by lazy { getSharedPreferences("colton_prefs", Context.MODE_PRIVATE) }
+    private val stacks = List(4) { ArrayList<Screen>() }
+    private var tab = 0
+    private lateinit var content: FrameLayout
+    private lateinit var title: TextView
+    private lateinit var back: TextView
+    private lateinit var navView: BottomNavigationView
+    private lateinit var p: Theme.P
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_main)
-        drawerLayout = findViewById(R.id.drawerLayout)
-        gauge = findViewById(R.id.gauge)
-        tvPing = findViewById(R.id.tvPing)
-        tvDownload = findViewById(R.id.tvDownload)
-        tvUpload = findViewById(R.id.tvUpload)
-        tvStatus = findViewById(R.id.tvStatus)
-        tvBest = findViewById(R.id.tvBest)
-        btnStart = findViewById(R.id.btnStart)
-        bottomNav = findViewById(R.id.bottomNav)
-        btnMenu = findViewById(R.id.btnMenu)
-        consumption = ConsumptionController(this, findViewById(R.id.usageSection), savedInstanceState)
-        btnMenu.setOnClickListener { drawerLayout.openDrawer(Gravity.RIGHT) }
-        bottomNav.setOnItemSelectedListener {
-            val usage = it.itemId == R.id.nav_usage
-            findViewById<View>(R.id.speedSection).visibility = if (usage) View.GONE else View.VISIBLE
-            findViewById<View>(R.id.usageSection).visibility = if (usage) View.VISIBLE else View.GONE
-            consumption.setVisible(usage)
-            true
+        p = Theme.current(this)
+        window.statusBarColor = p.bgTop; window.navigationBarColor = p.bgBottom
+        stacks[0].add(HomeScreen()); stacks[1].add(UsageScreen()); stacks[2].add(SpeedScreen()); stacks[3].add(SettingsScreen())
+        tab = savedInstanceState?.getInt("tab") ?: 0
+
+        val root = FrameLayout(this).apply { background = Theme.background(p); layoutDirection = View.LAYOUT_DIRECTION_RTL }
+        root.addView(BubblesView(this, p, Theme.animations(this)), ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; fitsSystemWindows = true }
+        val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; layoutDirection = View.LAYOUT_DIRECTION_RTL; setPadding(dp(8), dp(6), dp(8), dp(6)) }
+        back = text("›", 30f, p.accent2, true, Gravity.CENTER).apply { setOnClickListener { pop() }; contentDescription = "رجوع" }
+        bar.addView(back, LinearLayout.LayoutParams(dp(48), dp(48)))
+        title = text("", 20f, p.text, true)
+        bar.addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        col.addView(bar)
+        content = FrameLayout(this)
+        col.addView(content, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        navView = BottomNavigationView(this).apply {
+            setBackgroundColor(Theme.withAlpha(p.bgTop, 0xEE)); itemIconTintList = tint(); itemTextColor = tint()
+            labelVisibilityMode = com.google.android.material.navigation.NavigationBarView.LABEL_VISIBILITY_LABELED
+            menu.add(0, 0, 0, "الرئيسية").setIcon(R.drawable.ic_nav_home)
+            menu.add(0, 1, 1, "الاستهلاك").setIcon(R.drawable.ic_nav_usage)
+            menu.add(0, 2, 2, "السرعة").setIcon(R.drawable.ic_nav_speed)
+            menu.add(0, 3, 3, "الإعدادات").setIcon(R.drawable.ic_nav_settings)
+            itemActiveIndicatorColor = ColorStateList.valueOf(Theme.withAlpha(p.accent, 60))
+            setOnItemSelectedListener { switchTab(it.itemId); true }
         }
-        btnStart.setOnClickListener { startSpeedTest() }
-        applyTheme()
-        showBestLabel(false)
-        bottomNav.selectedItemId = savedInstanceState?.getInt("section", R.id.nav_usage) ?: R.id.nav_usage
-        animateButtons(findViewById(R.id.rootLayout))
-    }
-
-    private fun applyTheme() {
-        ThemeManager.apply(this, findViewById(R.id.rootLayout), gauge, bottomNav,
-            findViewById(R.id.drawerPanel), btnMenu, null)
-        ThemeManager.buildChips(this, findViewById<LinearLayout>(R.id.themeChipsContainer)) { applyTheme() }
-        consumption.render()
-    }
-
-    override fun onResume() { super.onResume(); consumption.resume() }
-    override fun onPause() { consumption.pause(); super.onPause() }
-    override fun onSaveInstanceState(outState: Bundle) {
-        consumption.save(outState)
-        outState.putInt("section", bottomNav.selectedItemId)
-        super.onSaveInstanceState(outState)
-    }
-    @Deprecated("Back dispatcher compatibility")
-    override fun onBackPressed() {
-        if (drawerLayout.isDrawerOpen(Gravity.RIGHT)) drawerLayout.closeDrawer(Gravity.RIGHT)
-        else if (bottomNav.selectedItemId == R.id.nav_usage && consumption.back()) Unit
-        else super.onBackPressed()
-    }
-    private fun animateButtons(view: View) {
-        if (view is Button || view is ImageButton) view.setOnTouchListener { v, e ->
-            when(e.action) {
-                MotionEvent.ACTION_DOWN -> v.animate().scaleX(0.95f).scaleY(0.95f).setDuration(90).start()
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> v.animate().scaleX(1f).scaleY(1f).setDuration(120).start()
-            }
-            false
-        }
-        if (view is ViewGroup) for (i in 0 until view.childCount) animateButtons(view.getChildAt(i))
-    }
-    private fun formatMbps(value: Float) = String.format(Locale.US, "%.1f Mbps", value)
-    private fun isOnWifi(): Boolean {
-        val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-        val network = cm.activeNetwork ?: return false
-        val caps = cm.getNetworkCapabilities(network) ?: return false
-        return caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
-    }
-
-    // ---------- اختبار السرعة + الرقم القياسي ----------
-
-    private fun bestDownload(): Float = prefs.getFloat("best_download_mbps", 0f)
-
-    private fun showBestLabel(newRecord: Boolean, mbps: Float = bestDownload()) {
-        tvBest.text = when {
-            newRecord -> "🏆 ${getString(R.string.new_record)} ${formatMbps(mbps)}"
-            mbps > 0f -> "${getString(R.string.best_label)} ${formatMbps(mbps)}"
-            else -> ""
-        }
-    }
-
-    private fun startSpeedTest() {
-        if (testRunning) return
-        if (!isOnWifi()) {
-            tvStatus.text = "القياس بيشتغل على الواي فاي بس، عشان ما يستهلكش من باقة الموبايل. وصّل بالواي فاي وجرب تاني."
-            return
-        }
-        testRunning = true
-        btnStart.isEnabled = false
-        tvStatus.text = getString(R.string.testing)
-        tvPing.text = "--"
-        tvDownload.text = "--"
-        tvUpload.text = "--"
-        gauge.setSpeed(0f, animate = false)
-
-        SpeedTest.run(lifecycleScope, object : SpeedTest.Listener {
-            override fun onPing(ms: Long) {
-                tvPing.text = "$ms ms"
-                tvStatus.text = "بنقيس سرعة التحميل…"
-            }
-
-            override fun onDownloadProgress(mbps: Float) {
-                gauge.setSpeed(mbps)
-                tvDownload.text = formatMbps(mbps)
-            }
-
-            override fun onUploadProgress(mbps: Float) {
-                gauge.setSpeed(mbps)
-                tvStatus.text = "بنقيس سرعة الرفع…"
-                tvUpload.text = formatMbps(mbps)
-            }
-
-            override fun onDone(result: SpeedTest.Result) {
-                gauge.setSpeed(result.downloadMbps)
-                tvDownload.text = formatMbps(result.downloadMbps)
-                tvUpload.text = formatMbps(result.uploadMbps)
-                val best = bestDownload()
-                if (result.downloadMbps > best && result.downloadMbps > 0f) {
-                    prefs.edit().putFloat("best_download_mbps", result.downloadMbps).apply()
-                    showBestLabel(newRecord = true, mbps = result.downloadMbps)
-                    tvStatus.text = "القياس خلص - وكسّرت أسرع رقم سجلته قبل كده! كل اختبار بيستهلك حوالي ٣٥ ميجا من الباقة."
-                } else {
-                    showBestLabel(newRecord = false)
-                    tvStatus.text = "القياس خلص. كل اختبار بيستهلك حوالي ٣٥ ميجا من الباقة."
-                }
-                testRunning = false
-                btnStart.isEnabled = true
-            }
-
-            override fun onError(message: String) {
-                tvStatus.text = "معرفناش نقيس: $message. اتأكد إنك متصل بالواي فاي وجرب تاني."
-                testRunning = false
-                btnStart.isEnabled = true
-            }
+        col.addView(navView)
+        root.addView(col, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        setContentView(root)
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() { if (stacks[tab].size > 1) pop() else if (tab != 0) selectTab(0) else finish() }
         })
+        navView.selectedItemId = tab
+        show()
     }
 
+    private fun tint() = ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(p.accent2, p.dim))
+    override fun onSaveInstanceState(o: Bundle) { super.onSaveInstanceState(o); o.putInt("tab", tab) }
+    override fun onResume() { super.onResume(); NetStats.clearCache(); show() }
 
+    private fun switchTab(i: Int) { if (i != tab) { tab = i; show() } }
+    fun selectTab(i: Int) { navView.selectedItemId = i }
+    fun push(s: Screen) { stacks[tab].add(s); show() }
+    fun pop() { if (stacks[tab].size > 1) { stacks[tab].removeAt(stacks[tab].size - 1); show() } }
+    /** يفتح يوم في تبويب الاستهلاك. replace=true لما بنتنقل بين الأيام من غير ما نكدّس شاشات. */
+    fun openUsageDay(day: Long, replace: Boolean = false) {
+        if (tab != 1) { tab = 1; navView.menu.getItem(1).isChecked = true }
+        if (replace && stacks[1].size > 1) stacks[1].removeAt(stacks[1].size - 1)
+        stacks[1].add(DayScreen(day)); show()
+    }
+
+    private fun show() {
+        val s = stacks[tab].last()
+        title.text = s.title
+        back.visibility = if (stacks[tab].size > 1) View.VISIBLE else View.INVISIBLE
+        content.removeAllViews()
+        val v = s.view(this)
+        content.addView(v, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        if (Theme.animations(this)) { v.alpha = 0f; v.translationY = dp(14).toFloat(); v.animate().alpha(1f).translationY(0f).setDuration(220).start() }
+    }
 }

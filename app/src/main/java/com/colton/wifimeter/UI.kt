@@ -1,0 +1,53 @@
+package com.colton.wifimeter
+
+import android.content.Context
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.os.Handler
+import android.os.Looper
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.*
+
+val mainHandler = Handler(Looper.getMainLooper())
+fun bg(work: () -> Unit) { Thread(work).start() }
+fun ui(work: () -> Unit) { mainHandler.post(work) }
+
+fun Context.dp(v: Int): Int = (v * resources.displayMetrics.density + 0.5f).toInt()
+
+fun Context.text(s: String, sizeSp: Float, color: Int, bold: Boolean = false, gravity: Int = Gravity.START): TextView = TextView(this).apply {
+    text = s; setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp); setTextColor(color)
+    if (bold) typeface = Typeface.DEFAULT_BOLD; this.gravity = gravity
+    layoutDirection = View.LAYOUT_DIRECTION_RTL; textDirection = View.TEXT_DIRECTION_RTL
+}
+
+fun Context.column(p: Theme.P, pad: Int = 14, card: Boolean = true): LinearLayout = LinearLayout(this).apply {
+    orientation = LinearLayout.VERTICAL
+    setPadding(dp(pad), dp(pad), dp(pad), dp(pad))
+    if (card) background = Theme.cardBg(p, dp(18).toFloat())
+    layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 0, 0, dp(10)) }
+}
+
+fun Context.pill(p: Theme.P, label: String, filled: Boolean = true, onClick: () -> Unit): Button = Button(this).apply {
+    text = label; setTextColor(if (filled) p.bgTop else p.accent); isAllCaps = false
+    setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f); typeface = Typeface.DEFAULT_BOLD
+    background = GradientDrawable().apply {
+        cornerRadius = dp(24).toFloat()
+        if (filled) colors = intArrayOf(p.accent, p.accent2).also { orientation = GradientDrawable.Orientation.RIGHT_LEFT } else { setColor(0); setStroke(dp(2), p.accent) }
+    }
+    minHeight = dp(48); minimumHeight = dp(48)
+    layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 0, 0, dp(8)) }
+    setOnClickListener { onClick() }
+}
+
+fun Context.row(p: Theme.P, left: String, right: String, onClick: (() -> Unit)? = null): LinearLayout = LinearLayout(this).apply {
+    orientation = LinearLayout.HORIZONTAL; layoutDirection = View.LAYOUT_DIRECTION_RTL
+    setPadding(dp(12), dp(12), dp(12), dp(12)); gravity = Gravity.CENTER_VERTICAL
+    background = Theme.cardBg(p, dp(14).toFloat())
+    layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 0, 0, dp(6)) }
+    addView(text(left, 15f, p.text).apply { layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f) })
+    addView(text(right, 15f, p.accent2, true))
+    if (onClick != null) { isClickable = true; isFocusable = true; setOnClickListener { onClick() } }
+}

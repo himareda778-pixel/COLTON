@@ -1,0 +1,114 @@
+package com.colton.wifimeter
+
+import android.app.AppOpsManager
+import android.app.usage.NetworkStats
+import android.app.usage.NetworkStatsManager
+import android.content.Context
+import android.net.ConnectivityManager
+import android.os.Process
+import java.util.Calendar
+
+/**
+ * مصدر البيانات الوحيد: إحصائيات الشبكة اللي بيسجلها نظام أندرويد نفسه (NetworkStatsManager)
+ * لشبكة الواي فاي على مستوى الجهاز، وده نفس المصدر اللي بتعرضه شاشة استهلاك البيانات في الإعدادات.
+ * مفيش أرقام تقديرية ولا عشوائية: لو النظام ما سجلش الفترة بتتعرض «غير متاح» مش صفر.
+ */
+object NetStats {
+
+    enum class State { RECORDED, CURRENT, FUTURE, UNAVAILABLE, NO_ACCESS }
+
+    /** خانة ساعة كاملة [start, end). bytes null لو مفيش بيانات مسجلة فعلاً. */
+    data class Hour(val start: Long, val end: Long, val bytes: Long?, val state: State)
+
+    data class Day(val start: Long, val hours: List<Hour>) {
+        /** مجموع الساعات المسجلة فقط. null لو مفيش ولا ساعة مسجلة. */
+        val total: Long? get() {
+            val known = hours.filter { it.bytes != null }
+            return if (known.isEmpty()) null else known.sumOf { it.bytes!! }
+        }
+        val hasUnavailable: Boolean get() = hours.any { it.state == State.UNAVAILABLE }
+    }
+
+    fun hasAccess(ctx: Context): Boolean {
+        val ops = ctx.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
+        val mode = if (android.os.Build.VERSION.SDK_INT >= 29)
+            ops.unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), ctx.packageName)
+        else @Suppress("DEPRECATION")
+            ops.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), ctx.packageName)
+        return mode == AppOpsManager.MODE_ALLOWED
+    }
+
+    private fun nsm(ctx: Context) = ctx.getSystemService(Context.NETWORK_STATS_SERVICE) as NetworkStatsManager
+
+    /** مجموع الواي فاي (استلام + إرسال) للجهاز كله في فترة، بنفس طريقة النظام. null لو مفيش صلاحية. */
+    @Suppress("DEPRECATION")
+    fun rawTotal(ctx: Context, start: Long, end: Long): Long? = try {
+        val b = nsm(ctx).querySummaryForDevice(ConnectivityManager.TYPE_WIFI, null, start, end)
+        b.rxBytes + b.txBytes
+    } catch (e: SecurityException) { null } catch (e: Exception) { null }
+
+    /** أول لحظة النظام عنده فيها سجل للواي فاي. قبلها = غير متاح. */
+    @Suppress("DEPRECATION")
+    fun firstRecorded(ctx: Context, now: Long = System.currentTimeMillis()): Long? = try {
+        val s = nsm(ctx).querySummary(ConnectivityManager.TYPE_WIFI, null, 0L, now)
+        val b = NetworkStats.Bucket()
+        var min = Long.MAX_VALUE
+        try { while (s.hasNextBucket()) { s.getNextBucket(b); if (b.startTimeStamp < min) min = b.startTimeStamp } }
+        finally { s.close() }
+        if (min == Long.MAX_VALUE) null else min
+    } catch (e: Exception) { null }
+
+    fun dayStart(t: Long): Long = Calendar.getInstance().apply {
+        timeInMillis = t; set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+    }.timeInMillis
+
+    fun addDays(t: Long, n: Int): Long = Calendar.getInstance().apply { timeInMillis = t; add(Calendar.DAY_OF_YEAR, n) }.timeInMillis
+    fun addMonths(t: Long, n: Int): Long = Calendar.getInstance().apply { timeInMillis = t; set(Calendar.DAY_OF_MONTH, 1); add(Calendar.MONTH, n) }.timeInMillis
+    fun monthStart(t: Long): Long = dayStart(Calendar.getInstance().apply { timeInMillis = t; set(Calendar.DAY_OF_MONTH, 1) }.timeInMillis)
+    /** بداية الأسبوع: السبت (الأسبوع المصري). */
+    fun weekStart(t: Long): Long {
+        val c = Calendar.getInstance().apply { timeInMillis = dayStart(t) }
+        val back = (c.get(Calendar.DAY_OF_WEEK) - Calendar.SATURDAY + 7) % 7
+        c.add(Calendar.DAY_OF_YEAR, -back)
+        return c.timeInMillis
+    }
+
+    private val cache = HashMap<Long, Day>()
+    private var cachedFirst: Long? = null
+    private var cachedFirstAt = 0L
+
+    fun clearCache() { synchronized(cache) { cache.clear() }; cachedFirstAt = 0L }
+
+    /** يوم كامل ساعة بساعة. الأيام الماضية بتتخزن مؤقتاً، اليوم الحالي بيتجدد دايماً. */
+    fun day(ctx: Context, start: Long, now: Long = System.currentTimeMillis()): Day {
+        val today = dayStart(now)
+        if (start < today) synchronized(cache) { cache[start]?.let { return it } }
+        val access = hasAccess(ctx)
+        val first = if (!access) null else {
+            if (now - cachedFirstAt > 60_000) { cachedFirst = firstRecorded(ctx, now); cachedFirstAt = now }
+            cachedFirst
+        }
+        val hours = ArrayList<Hour>(24)
+        var h = start
+        while (true) {
+            // حد الساعة بيتحسب بالتقويم عشان تغيّر التوقيت الصيفي ميبوّظش الأيام.
+            val c = Calendar.getInstance().apply { timeInMillis = h; add(Calendar.HOUR_OF_DAY, 1) }
+            val end = c.timeInMillis
+            if (h >= addDays(start, 1)) break
+            val end2 = minOf(end, addDays(start, 1))
+            hours.add(when {
+                !access -> Hour(h, end2, null, State.NO_ACCESS)
+                h >= now -> Hour(h, end2, null, State.FUTURE)
+                first == null || end2 <= first -> Hour(h, end2, null, State.UNAVAILABLE)
+                else -> {
+                    val b = rawTotal(ctx, maxOf(h, first), minOf(end2, now))
+                    Hour(h, end2, b, if (end2 > now) State.CURRENT else State.RECORDED)
+                }
+            })
+            h = end2
+        }
+        val d = Day(start, hours)
+        if (start < today && access) synchronized(cache) { cache[start] = d }
+        return d
+    }
+}

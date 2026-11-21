@@ -133,39 +133,69 @@ class UsageUiRenderTest {
         m.invoke(target)
     }
 
-    @Test
-    fun renderUsageDayGta6() {
+    /** تجهيز نشاط بيانات يوم كاملة وعرضها، ومزامنة اليوم المختار مع بيانات الـfixture. */
+    private fun showDay(theme: String, day: UsageHistory.DayData): MainActivity {
         val ctx = org.robolectric.RuntimeEnvironment.getApplication()
         ctx.getSharedPreferences("colton_prefs", android.content.Context.MODE_PRIVATE)
-            .edit().putString("theme_id", "gta6").commit()
+            .edit().putString("theme_id", theme).commit()
         val activity = Robolectric.buildActivity(MainActivity::class.java).create().get()
+        setPrivate(activity, "selectedDayStart", day.dayStart)
         applyThemeDirectly(activity)
         activity.findViewById<View>(R.id.usageSection).visibility = View.VISIBLE
         activity.findViewById<View>(R.id.speedSection).visibility = View.GONE
         activity.findViewById<View>(R.id.permissionCard).visibility = View.GONE
         activity.findViewById<View>(R.id.usageDataContainer).visibility = View.VISIBLE
-        val day = fixtureDay()
         setPrivate(activity, "cachedDay", day)
         callPrivate(activity, "renderDay", day)
-        renderToPng(activity, File("/home/sandbox/COLTON/build/uitest/usage-day-gta6.png"))
+        return activity
+    }
+
+    /** نفس مسار الإنتاج: الدوس على قوس الحلقة بيستدعي onSliceClick زي اللمس بالظبط. */
+    private fun clickArc(activity: MainActivity, hour: Int) {
+        activity.findViewById<DayRingView>(R.id.dayRing).onSliceClick?.invoke(hour)
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+    }
+
+    @Test
+    fun renderUsageDayGta6() {
+        showDay("gta6", fixtureDay())
+        renderToPng(Robolectric.buildActivity(MainActivity::class.java).create().get().let { showDay("gta6", fixtureDay()) },
+            File("/home/sandbox/COLTON/build/uitest/usage-day-gta6.png"))
     }
 
     @Test
     fun renderUsageDayGta6Expanded() {
-        val ctx = org.robolectric.RuntimeEnvironment.getApplication()
-        ctx.getSharedPreferences("colton_prefs", android.content.Context.MODE_PRIVATE)
-            .edit().putString("theme_id", "gta6").commit()
-        val activity = Robolectric.buildActivity(MainActivity::class.java).create().get()
-        applyThemeDirectly(activity)
-        activity.findViewById<View>(R.id.usageSection).visibility = View.VISIBLE
-        activity.findViewById<View>(R.id.speedSection).visibility = View.GONE
-        activity.findViewById<View>(R.id.permissionCard).visibility = View.GONE
-        activity.findViewById<View>(R.id.usageDataContainer).visibility = View.VISIBLE
-        val day = fixtureDay()
-        setPrivate(activity, "selectedHour", 13)
-        setPrivate(activity, "cachedDay", day)
-        callPrivate(activity, "renderDay", day)
+        val activity = showDay("gta6", fixtureDay())
+        clickArc(activity, 13)
         renderToPng(activity, File("/home/sandbox/COLTON/build/uitest/usage-day-gta6-expanded.png"))
+    }
+
+    @Test
+    fun renderUsageDayGta6Unavailable() {
+        // فترة النظام مش محتفظ بتسجيلها: الفقاعة باهتة والتفاصيل بتقولها صراحة مش صفر
+        val activity = showDay("gta6", fixtureDay())
+        clickArc(activity, 5)
+        renderToPng(activity, File("/home/sandbox/COLTON/build/uitest/usage-day-gta6-unavailable.png"))
+    }
+
+    @Test
+    fun renderUsageTodayGta6() {
+        // يوم النهاردة: الفقاعات بتقف عند الساعة الحالية بس
+        val now = System.currentTimeMillis()
+        val dayStart = UsageHistory.dayStartOf(now)
+        val curHour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+        val hourTotals = LongArray(24)
+        val has = BooleanArray(24)
+        fun mb(m: Double) = (m * 1024 * 1024).toLong()
+        for (h in 0..curHour step 2) { hourTotals[h] = mb(120.0 + h * 40); has[h] = true }
+        val buckets = ArrayList<UsageHistory.BucketRec>()
+        for (h in 0..curHour step 2) {
+            val st = dayStart + h * 3600_000L
+            buckets.add(UsageHistory.BucketRec(st, st + 40 * 60_000L, hourTotals[h]))
+        }
+        val today = UsageHistory.DayData(dayStart, hourTotals, has, emptyList(), emptyMap(), buckets)
+        showDay("gta6", today)
+        renderToPng(showDay("gta6", today), File("/home/sandbox/COLTON/build/uitest/usage-today-gta6.png"))
     }
 
     @Test
@@ -189,20 +219,8 @@ class UsageUiRenderTest {
 
     @Test
     fun renderUsageDayAllThemes() {
-        val ctx = org.robolectric.RuntimeEnvironment.getApplication()
         for (palette in ThemeManager.palettes) {
-            ctx.getSharedPreferences("colton_prefs", android.content.Context.MODE_PRIVATE)
-                .edit().putString("theme_id", palette.id).commit()
-            val activity = Robolectric.buildActivity(MainActivity::class.java).create().get()
-            applyThemeDirectly(activity)
-            activity.findViewById<View>(R.id.usageSection).visibility = View.VISIBLE
-            activity.findViewById<View>(R.id.speedSection).visibility = View.GONE
-            activity.findViewById<View>(R.id.permissionCard).visibility = View.GONE
-            activity.findViewById<View>(R.id.usageDataContainer).visibility = View.VISIBLE
-            val day = fixtureDay()
-            setPrivate(activity, "selectedHour", 13)
-            setPrivate(activity, "cachedDay", day)
-            callPrivate(activity, "renderDay", day)
+            val activity = showDay(palette.id, fixtureDay())
             renderToPng(activity, File("/home/sandbox/COLTON/build/uitest/usage-day-theme-" + palette.id + ".png"))
         }
     }

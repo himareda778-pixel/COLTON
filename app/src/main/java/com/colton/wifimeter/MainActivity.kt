@@ -59,6 +59,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvSelectorLabel: TextView
     private lateinit var selectorScroll: HorizontalScrollView
     private lateinit var selectorChips: LinearLayout
+    private lateinit var selectorCalendar: LinearLayout
     private lateinit var tvCardTitle: TextView
     private lateinit var tvSelectedRange: TextView
     private lateinit var tvTotalLabel: TextView
@@ -126,6 +127,7 @@ class MainActivity : AppCompatActivity() {
         tvSelectorLabel = findViewById(R.id.tvSelectorLabel)
         selectorScroll = findViewById(R.id.selectorScroll)
         selectorChips = findViewById(R.id.selectorChips)
+        selectorCalendar = findViewById(R.id.selectorCalendar)
         tvCardTitle = findViewById(R.id.tvCardTitle)
         tvSelectedRange = findViewById(R.id.tvSelectedRange)
         tvTotalLabel = findViewById(R.id.tvTotalLabel)
@@ -411,42 +413,91 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** شريحة يوم بشكل كالندر واضح: اسم اليوم فوق ورقمه تحت، والمختار متدرج. */
-    private fun makeDayChip(dayStart: Long, onClick: () -> Unit): View {
+    /** كالندر الشهر الحالي: شبكة بأيام الأسبوع، اليوم المختار متدرج، واليوم الحالي بإطار. */
+    private fun buildCalendarGrid() {
         val p = ThemeManager.current(this)
-        val selected = dayStart == selectedDayStart
-        val col = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(14), dp(7), dp(14), dp(7))
-            background = if (selected) {
-                GradientDrawable(GradientDrawable.Orientation.TL_BR, ThemeManager.accentGradient(p))
-                    .apply { cornerRadius = dp(14).toFloat() }
-            } else {
-                GradientDrawable().apply {
-                    cornerRadius = dp(14).toFloat()
-                    setColor(p.dark)
-                    setStroke(dp(1), p.track)
-                }
-            }
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { marginEnd = dp(8) }
-            setOnClickListener { onClick() }
+        selectorCalendar.removeAllViews()
+        val days = UsageHistory.daysOfMonthUpToToday()
+        if (days.isEmpty()) return
+        val today = UsageHistory.dayStartOf(System.currentTimeMillis())
+
+        // ترتيب الأعمدة حسب أول يوم في الأسبوع محليا (السبت في مصر)
+        val firstDow = Calendar.getInstance().firstDayOfWeek
+        val shortNames = arrayOf("أحد", "اتن", "تلا", "ربع", "خمي", "جمع", "سبت")
+        val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        for (i in 0 until 7) {
+            val dow = ((firstDow - 1 + i) % 7) // 0=الأحد
+            header.addView(TextView(this).apply {
+                text = shortNames[dow]
+                textSize = 11f
+                gravity = Gravity.CENTER
+                setTextColor(p.textDim)
+                layoutParams = LinearLayout.LayoutParams(
+                    0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            })
         }
-        col.addView(TextView(this).apply {
-            text = UsageHistory.weekdayName(dayStart)
-            textSize = 11f
-            setTextColor(if (selected) Color.WHITE else p.textDim)
-        })
-        col.addView(TextView(this).apply {
-            text = UsageHistory.dayOfMonthLabel(dayStart)
-            textSize = 15f
-            setTypeface(typeface, android.graphics.Typeface.BOLD)
-            setTextColor(if (selected) Color.WHITE else p.text)
-        })
-        return col
+        selectorCalendar.addView(header)
+
+        val firstCal = Calendar.getInstance().apply { timeInMillis = days.first() }
+        // إزاحة أول يوم من بداية الأسبوع
+        val leadEmpty = ((firstCal.get(Calendar.DAY_OF_WEEK) - firstDow) + 7) % 7
+
+        var row: LinearLayout? = null
+        fun cell(lp: LinearLayout.LayoutParams): LinearLayout.LayoutParams = lp
+        val totalCells = leadEmpty + days.size
+        for (i in 0 until totalCells) {
+            if (i % 7 == 0) {
+                row = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    ).apply { topMargin = dp(4) }
+                }
+                selectorCalendar.addView(row)
+            }
+            if (i < leadEmpty) {
+                row!!.addView(View(this).apply {
+                    layoutParams = LinearLayout.LayoutParams(0, dp(40), 1f)
+                })
+                continue
+            }
+            val dayStart = days[i - leadEmpty]
+            val selected = dayStart == selectedDayStart
+            val isToday = dayStart == today
+            row!!.addView(TextView(this).apply {
+                text = UsageHistory.dayOfMonthLabel(dayStart)
+                textSize = 14f
+                gravity = Gravity.CENTER
+                setTypeface(typeface, if (selected || isToday) android.graphics.Typeface.BOLD
+                else android.graphics.Typeface.NORMAL)
+                setTextColor(if (selected) Color.WHITE else p.text)
+                background = when {
+                    selected -> GradientDrawable(
+                        GradientDrawable.Orientation.TL_BR,
+                        ThemeManager.accentGradient(p)
+                    ).apply { cornerRadius = dp(20).toFloat() }
+                    isToday -> GradientDrawable().apply {
+                        cornerRadius = dp(20).toFloat()
+                        setColor(Color.TRANSPARENT)
+                        setStroke(dp(1), p.accent)
+                    }
+                    else -> null
+                }
+                layoutParams = LinearLayout.LayoutParams(0, dp(40), 1f).apply {
+                    marginStart = dp(2); marginEnd = dp(2)
+                }
+                setOnClickListener {
+                    if (selectedDayStart != dayStart) {
+                        selectedDayStart = dayStart
+                        selectedHour = -1
+                        cachedDay = null
+                        buildSelectorChips()
+                        loadUsage()
+                    }
+                }
+            })
+        }
     }
 
     /** فهرس أيام الشهر (نمط يوم) أو أسابيع الشهر (نمط أسبوع). */
@@ -454,19 +505,12 @@ class MainActivity : AppCompatActivity() {
         selectorChips.removeAllViews()
         if (mode == Mode.DAY) {
             tvSelectorLabel.text = getString(R.string.usage_pick_day)
-            for (d in UsageHistory.daysOfMonthUpToToday()) {
-                selectorChips.addView(makeDayChip(d) {
-                    if (selectedDayStart != d) {
-                        selectedDayStart = d
-                        selectedHour = -1
-                        cachedDay = null
-                        buildSelectorChips()
-                        loadUsage()
-                    }
-                })
-            }
-            selectorScroll.post { selectorScroll.fullScroll(View.FOCUS_RIGHT) }
+            selectorScroll.visibility = View.GONE
+            selectorCalendar.visibility = View.VISIBLE
+            buildCalendarGrid()
         } else {
+            selectorScroll.visibility = View.VISIBLE
+            selectorCalendar.visibility = View.GONE
             tvSelectorLabel.text = getString(R.string.usage_pick_week)
             for ((start, end) in UsageHistory.weeksOfMonthUpToToday()) {
                 val label = UsageHistory.weekLabel(start, end)
@@ -561,8 +605,9 @@ class MainActivity : AppCompatActivity() {
 
         // الفترات المسجلة: قوس في الحلقة لكل واحدة بنصيبها من استهلاك اليوم (بايتات مش مدة)
         val recorded = (0..hourLimit).filter { data.hourHasBucket[it] }
+        val palette = ThemeManager.current(this)
         val colorByHour = HashMap<Int, Int>()
-        recorded.forEachIndexed { i, h -> colorByHour[h] = appTimelineColor(i) }
+        recorded.forEachIndexed { i, h -> colorByHour[h] = arcColor(i, recorded.size, palette) }
         dayRing.slices = recorded.map { h ->
             DayRingView.Slice(h, data.hourTotals[h], colorByHour[h] ?: ThemeManager.current(this).accent)
         }
@@ -595,7 +640,7 @@ class MainActivity : AppCompatActivity() {
         tvUsageStatus.text = ""
     }
 
-    /** اختيار فترة من الحلقة أو من الفقاعات: قوسها يسمن وتفاصيلها تظهر تحت. */
+    /** اختيار فترة من الحلقة أو من الفقاعات: قوسها يسمن وتفاصيلها تظهر تحت، وتتمرر الشاشة لها. */
     private fun selectHour(hour: Int, data: UsageHistory.DayData) {
         selectedHour = hour
         dayRing.selectedHour = hour
@@ -603,10 +648,29 @@ class MainActivity : AppCompatActivity() {
         val hourLimit = if (isToday) Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
         else UsageHistory.HOURS_IN_DAY - 1
         val recorded = (0..hourLimit).filter { data.hourHasBucket[it] }
+        val palette = ThemeManager.current(this)
         val colorByHour = HashMap<Int, Int>()
-        recorded.forEachIndexed { i, h -> colorByHour[h] = appTimelineColor(i) }
+        recorded.forEachIndexed { i, h -> colorByHour[h] = arcColor(i, recorded.size, palette) }
         refreshHourPills(data, hourLimit, colorByHour)
         refreshHourDetail(data, colorByHour)
+        // الاختيار بيظهر التفاصيل تحت الفقاعات: مرر لها عشان تبقى ظاهرة على الشاشة
+        (usageSection as? android.widget.ScrollView)?.post {
+            val r = android.graphics.Rect()
+            hourDetailPanel.getDrawingRect(r)
+            (usageSection as android.widget.ScrollView).offsetDescendantRectToMyCoords(hourDetailPanel, r)
+            (usageSection as android.widget.ScrollView).smoothScrollTo(0, (r.top - dp(90)).coerceAtLeast(0))
+        }
+    }
+
+    /** لون قوس الفترة: جيتا 6 يحتفظ بقوس النيون المعتمد، وباقي الثيمات تدرج بين لوني الثيم. */
+    private fun arcColor(index: Int, count: Int, p: ThemeManager.Palette): Int {
+        if (p.id == "gta6") return appTimelineColor(index)
+        if (count <= 1) return p.accent
+        val t = index.toFloat() / (count - 1).toFloat()
+        val r = (Color.red(p.accent) + (Color.red(p.accent2) - Color.red(p.accent)) * t).toInt()
+        val g = (Color.green(p.accent) + (Color.green(p.accent2) - Color.green(p.accent)) * t).toInt()
+        val b = (Color.blue(p.accent) + (Color.blue(p.accent2) - Color.blue(p.accent)) * t).toInt()
+        return Color.rgb(r, g, b)
     }
 
     /** فقاعات الفترات متتابعة من غير تخطي: كل ساعة لحد دلوقتي، واللي ملهاش تسجيل باهتة. */

@@ -349,6 +349,14 @@
                                     android:textColor="@color/sea_text_dim"
                                     android:textSize="12sp" />
 
+                                <!-- كالندر الشهر (نمط اليوم): شبكة واضحة بأيام الأسبوع -->
+                                <LinearLayout
+                                    android:id="@+id/selectorCalendar"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="10dp"
+                                    android:orientation="vertical" />
+
                                 <HorizontalScrollView
                                     android:id="@+id/selectorScroll"
                                     android:layout_width="match_parent"

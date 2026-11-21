@@ -37,16 +37,16 @@ class HomeScreen : Screen("COLTON") {
         return wrap(a) {
             if (!NetStats.hasAccess(a)) { addView(accessCard(a, p)); return@wrap }
             val ring = RingView(a, p, Theme.animations(a)).apply { big = ""; small = "" }
-            val big = a.text("…", 36f, p.text, true); val sub = a.text("استهلاك واي فاي اليوم", 14f, p.dim)
-            val note = a.text("", 12f, p.dim)
+            val big = a.text("…", 40f, p.text, true); val sub = a.text("استهلاك واي فاي اليوم", 14f, p.dim)
+            val note = a.text("", 13f, p.dim)
             addView(a.column(p).apply {
                 val r = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; layoutDirection = View.LAYOUT_DIRECTION_RTL; gravity = Gravity.CENTER_VERTICAL }
                 val tx = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; addView(sub); addView(big); addView(note) }
                 r.addView(tx, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-                r.addView(ring, LinearLayout.LayoutParams(a.dp(84), a.dp(84)))
+                r.addView(ring, LinearLayout.LayoutParams(a.dp(76), a.dp(76)))
                 addView(r)
             })
-            val cards = a.column(p, card = false); addView(cards)
+            val cards = a.column(p, pad = 0, card = false); addView(cards)
             val now = System.currentTimeMillis(); val today = NetStats.dayStart(now)
             bg {
                 val d = NetStats.day(a, today)
@@ -56,7 +56,7 @@ class HomeScreen : Screen("COLTON") {
                     val t = d.total
                     big.text = if (t == null) "—" else Fmt.size(a, t)
                     ring.fraction = if (t == null) 0f else t.toFloat() / Theme.goal(a)
-                    note.text = if (t == null) "النظام ملوش سجل لليوم" else "الحلقة = نسبة من هدفك ${Fmt.size(a, Theme.goal(a))} (بتغيّره من الإعدادات)"
+                    note.text = if (t == null) "النظام ملوش سجل لليوم" else "من هدفك ${Fmt.size(a, Theme.goal(a))}"
                     val wt = week.mapNotNull { it.total }.let { if (it.isEmpty()) null else it.sum() }
                     cards.addView(a.row(p, "إجمالي الأسبوع (من السبت)", Fmt.sizeOrDash(a, wt)))
                     val last = d.hours.lastOrNull { it.bytes != null }
@@ -128,8 +128,8 @@ class UsageScreen : Screen("الاستهلاك") {
         while (d < end) { days.add(d); d = NetStats.addDays(d, 1) }
         val cells = HashMap<Long, TextView>()
         days.forEach { day ->
-            val tv = a.text("${Fmt.dayNum(day)}\n…", 13f, p.text, gravity = Gravity.CENTER).apply {
-                setPadding(0, a.dp(8), 0, a.dp(8)); background = Theme.cardBg(p, a.dp(10).toFloat(), false)
+            val tv = a.text("${Fmt.dayNum(day)}\n…", 14f, p.text, true, gravity = Gravity.CENTER).apply {
+                setPadding(0, a.dp(8), 0, a.dp(8)); background = Theme.cardBg(p, a.dp(12).toFloat(), false); setLineSpacing(0f, 0.95f)
                 isClickable = true; setOnClickListener { a.openUsageDay(day) }
             }
             cells[day] = tv
@@ -145,13 +145,13 @@ class UsageScreen : Screen("الاستهلاك") {
                     val tv = cells[day]!!; val t = dd?.total
                     if (t != null) { sum += t; any = true }
                     tv.text = "${Fmt.dayNum(day)}\n" + (if (day > now) "" else if (t == null) "—" else Fmt.sizeShort(a, t))
-                    if (t != null) tv.background = Theme.cardBg(p, a.dp(10).toFloat(), false).also { it.setColor(Theme.withAlpha(p.accent, 40 + (170 * t / max).toInt())) }
+                    if (t != null) tv.background = Theme.cardBg(p, a.dp(10).toFloat(), false).also { it.setColor(Theme.withAlpha(p.accent, 40 + (170 * t / max).toInt())); it.cornerRadius = a.dp(12).toFloat() }
                 }
-                total.text = if (any) "مجموع أيام الشهر ${Fmt.size(a, sum)} · «—» = النظام مسجلهاش" else "مفيش بيانات مسجلة لهذا الشهر"
+                total.text = if (any) "مجموع الأيام ${Fmt.size(a, sum)}" else "مفيش بيانات مسجلة لهذا الشهر"
                 bg {
                     val first = NetStats.firstRecorded(a)
                     val whole = if (first == null) null else NetStats.rawTotal(a, maxOf(ms, first), minOf(end, now))
-                    ui { if (whole != null && any) total.text = total.text.toString() + "\nاستعلام الشهر كله: ${Fmt.size(a, whole)} · الفرق ${Fmt.size(a, kotlin.math.abs(whole - sum))} (حدود/تقريب النظام، مش معدّل)" }
+                    ui { if (whole != null && any) total.text = total.text.toString() + "\nالشهر كله ${Fmt.size(a, whole)} · الفرق ${Fmt.size(a, kotlin.math.abs(whole - sum))} (تقريب النظام)" }
                 }
             }
         }

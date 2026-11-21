@@ -23,11 +23,11 @@ fun Context.text(s: String, sizeSp: Float, color: Int, bold: Boolean = false, gr
     layoutDirection = View.LAYOUT_DIRECTION_RTL; textDirection = View.TEXT_DIRECTION_RTL
 }
 
-fun Context.column(p: Theme.P, pad: Int = 14, card: Boolean = true): LinearLayout = LinearLayout(this).apply {
+fun Context.column(p: Theme.P, pad: Int = 16, card: Boolean = true): LinearLayout = LinearLayout(this).apply {
     orientation = LinearLayout.VERTICAL
     setPadding(dp(pad), dp(pad), dp(pad), dp(pad))
     if (card) background = Theme.cardBg(p, dp(18).toFloat())
-    layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 0, 0, dp(10)) }
+    layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 0, 0, dp(12)) }
 }
 
 fun Context.pill(p: Theme.P, label: String, filled: Boolean = true, onClick: () -> Unit): Button = Button(this).apply {
@@ -44,9 +44,9 @@ fun Context.pill(p: Theme.P, label: String, filled: Boolean = true, onClick: () 
 
 fun Context.row(p: Theme.P, left: String, right: String, onClick: (() -> Unit)? = null): LinearLayout = LinearLayout(this).apply {
     orientation = LinearLayout.HORIZONTAL; layoutDirection = View.LAYOUT_DIRECTION_RTL
-    setPadding(dp(14), dp(14), dp(14), dp(14)); gravity = Gravity.CENTER_VERTICAL
-    background = Theme.cardBg(p, dp(14).toFloat())
-    layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 0, 0, dp(6)) }
+    setPadding(dp(16), dp(16), dp(16), dp(16)); gravity = Gravity.CENTER_VERTICAL
+    background = Theme.cardBg(p, dp(18).toFloat())
+    layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 0, 0, dp(10)) }
     addView(text(left, 16f, p.text).apply { layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f) })
     addView(text(right, 16f, p.accent2, true))
     if (onClick != null) { isClickable = true; isFocusable = true; setOnClickListener { onClick() } }
@@ -54,9 +54,9 @@ fun Context.row(p: Theme.P, left: String, right: String, onClick: (() -> Unit)? 
 
 fun Context.hourRow(p: Theme.P, left: String, right: String, fraction: Float, onClick: () -> Unit): LinearLayout = LinearLayout(this).apply {
     orientation = LinearLayout.VERTICAL; layoutDirection = View.LAYOUT_DIRECTION_RTL
-    setPadding(dp(14), dp(12), dp(14), dp(12))
-    background = Theme.cardBg(p, dp(14).toFloat())
-    layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 0, 0, dp(8)) }
+    setPadding(dp(16), dp(14), dp(16), dp(14))
+    background = Theme.cardBg(p, dp(18).toFloat())
+    layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 0, 0, dp(10)) }
     val top = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; layoutDirection = View.LAYOUT_DIRECTION_RTL; gravity = Gravity.CENTER_VERTICAL }
     top.addView(text(left, 16f, p.text).apply { layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f) })
     top.addView(text(right, 16f, p.accent2, true))

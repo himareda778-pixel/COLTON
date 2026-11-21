@@ -11,11 +11,12 @@ object Theme {
     private fun c(s: String) = Color.parseColor(s)
 
     val all = listOf(
-        P("sea", "بحر", c("#06202E"), c("#0E5468"), c("#0E3A4E"), c("#29B6D1"), c("#7CF2E3"), c("#EAF6FA"), c("#9CCBDA")),
-        P("night", "ليل", c("#0B0D1A"), c("#3A2A6E"), c("#181D38"), c("#8B7CF6"), c("#6EE7F0"), c("#EEEEFC"), c("#A7ABD6")),
-        P("sunset", "غروب", c("#211310"), c("#6E3524"), c("#3A221B"), c("#FF8A5C"), c("#FFC46B"), c("#FBEEE6"), c("#D9B4A2")),
-        P("emerald", "زمرد", c("#071710"), c("#1E5C46"), c("#113022"), c("#3ECF8E"), c("#9BEFC0"), c("#E9F8F0"), c("#9CD3B8")),
-        P("rose", "ورد", c("#1C0E18"), c("#5E2A50"), c("#341A28"), c("#F06EA9"), c("#C9A2FF"), c("#FBEBF3"), c("#D8A6C0")),
+        // الستة الأصليين: كل واحد من عيلة لون مختلفة، غامق من فوق ويفتح تدريجي لتحت
+        P("sea", "بحر", c("#031722"), c("#1AA6A9"), c("#0B2C3A"), c("#2BD4D0"), c("#9DF5E4"), c("#EAFBFA"), c("#9ED6D6")),
+        P("night", "ليل", c("#080A24"), c("#6A5CF0"), c("#171A45"), c("#9A8CFF"), c("#6EE7F0"), c("#EFEEFF"), c("#B7B4EC")),
+        P("sunset", "غروب", c("#1D0A1C"), c("#F2782E"), c("#35172F"), c("#FF9A55"), c("#FFD27A"), c("#FFF1E6"), c("#EDBFA6")),
+        P("emerald", "زمرد", c("#05130B"), c("#35B26B"), c("#0E2E1D"), c("#4EDC8B"), c("#C3F7A8"), c("#EAFBF1"), c("#A6D9BA")),
+        P("steel", "فولاذ", c("#0A0C10"), c("#6B7886"), c("#1A1F27"), c("#9FB3C8"), c("#E3C58E"), c("#F2F5F8"), c("#B4BEC9")),
         P("vice", "فايس سيتي", c("#12062B"), c("#C2185B"), c("#2A0F45"), c("#FF3FA4"), c("#35E0FF"), c("#FFF1FA"), c("#E7B5D8")),
         P("calm_deep_ocean", "أعماق المحيط الهادئ", c("#F4F9FD"), c("#E6F2FA"), c("#E6F2FA"), c("#3B82A6"), c("#56B4D3"), c("#1E3A5F"), c("#64748B"), flat = true),
         P("misty_forest", "ضباب الغابة", c("#F5F8F6"), c("#E8F0EB"), c("#E8F0EB"), c("#4A7C59"), c("#84A98C"), c("#1F3626"), c("#526B5C"), flat = true),
@@ -34,9 +35,15 @@ object Theme {
     fun current(ctx: Context): P = all.firstOrNull { it.id == prefs(ctx).getString("theme", "sea") } ?: all[0]
     fun set(ctx: Context, id: String) { prefs(ctx).edit().putString("theme", id).apply() }
 
-    fun background(p: P) = if (p.flat) GradientDrawable().apply { setColor(p.bgTop) } else GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(p.bgTop, p.bgBottom))
+    /** تدرج ناعم متعدد النقاط (smoothstep) مع dither، عشان ما يبانش خطوط. غامق من فوق وبيفتح تحت. */
+    fun smoothColors(top: Int, bottom: Int, stops: Int = 16): IntArray = IntArray(stops) { i ->
+        val t = i / (stops - 1f); val e = t * t * (3 - 2 * t)
+        Color.rgb((Color.red(top) + (Color.red(bottom) - Color.red(top)) * e).toInt(), (Color.green(top) + (Color.green(bottom) - Color.green(top)) * e).toInt(), (Color.blue(top) + (Color.blue(bottom) - Color.blue(top)) * e).toInt())
+    }
+    fun background(p: P): GradientDrawable = if (p.flat) GradientDrawable().apply { setColor(p.bgTop) }
+        else GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, smoothColors(p.bgTop, p.bgBottom)).apply { setDither(true) }
     /** مربع اختيار الثيم في الإعدادات: الخلفية الأساسية فوق والثانوية تحت، وإطار بلون التمييز. */
-    fun swatch(p: P) = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(p.bgTop, p.bgBottom))
+    fun swatch(p: P): GradientDrawable = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, smoothColors(p.bgTop, p.bgBottom)).apply { setDither(true) }
     private fun lum(x: Int): Double { fun ch(v: Int): Double { val s = v / 255.0; return if (s <= 0.03928) s / 12.92 else Math.pow((s + 0.055) / 1.055, 2.4) }; return 0.2126 * ch(Color.red(x)) + 0.7152 * ch(Color.green(x)) + 0.0722 * ch(Color.blue(x)) }
     fun contrast(a: Int, b: Int): Double { val x = lum(a); val y = lum(b); return (maxOf(x, y) + 0.05) / (minOf(x, y) + 0.05) }
     fun isLight(p: P) = lum(p.bgTop) > 0.4

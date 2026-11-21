@@ -17,7 +17,7 @@ import java.util.Calendar
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [33], qualifiers = "w390dp-h844dp-xhdpi")
+@Config(sdk = [33], qualifiers = "w390dp-h844dp-xxhdpi")
 class ShotTest {
     // بيانات ثابتة لأغراض المعاينة البصرية فقط (مش بتتشحن في التطبيق)
     private class Demo : NetStats.Source {

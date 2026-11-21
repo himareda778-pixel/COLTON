@@ -91,4 +91,34 @@ class ShotTest {
         a.openUsageDay(NetStats.dayStart(System.currentTimeMillis())); settle(); shot(a, "9b_no_records_day")
         NetStats.override = null
     }
+
+    @Test fun speedStates() {
+        NetStats.override = Demo(); synthetic = true
+        Theme.set(RuntimeEnvironment.getApplication(), "vice")
+        val a = open(); val bn = nav(a.window.decorView)!!
+        var l: SpeedTest.Listener? = null
+        var calls = 0; SpeedTest.override = { l = it; calls++; println("GOCALL " + calls) }
+        bn.selectedItemId = 2; settle()
+        fun findText(v: View, t: String): View? { if (v is android.widget.TextView && v.text.toString().startsWith(t)) return v; if (v is android.view.ViewGroup) for (i in 0 until v.childCount) findText(v.getChildAt(i), t)?.let { return it }; return null }
+        findText(a.window.decorView, "ابدأ الاختبار")!!.performClick()
+        val d = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog()
+        if (d != null) d.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick()
+        settle(); shot(a, "7_speed_idle_or_started")
+        l!!.onPing(23); l!!.onDownloadProgress(61.4f); settle(); shot(a, "7a_speed_running_download")
+        l!!.onUploadProgress(18.2f); settle(); shot(a, "7b_speed_running_upload")
+        l!!.onDone(SpeedTest.Result(23, 74.3f, 19.6f)); settle(); shot(a, "7c_speed_done")
+        fun has(t: String) = findText(a.window.decorView, t) != null
+        org.junit.Assert.assertTrue("rows show final download", has("74.3 ميجابت/ث"))
+        org.junit.Assert.assertTrue("rows show final upload", has("19.6 ميجابت/ث"))
+        org.junit.Assert.assertFalse("no stale progress value", has("61.4 ميجابت/ث") || has("18.2 ميجابت/ث"))
+        val saved = a.getSharedPreferences("colton", android.content.Context.MODE_PRIVATE).getString("last_speed", "")!!
+        org.junit.Assert.assertTrue("saved result matches", saved.contains("74.3") && saved.contains("19.6"))
+        org.junit.Assert.assertTrue("last line shows saved", has("آخر اختبار تم:") && findText(a.window.decorView, "آخر اختبار تم:")!!.let { (it as android.widget.TextView).text.contains("74.3") && it.text.contains("19.6") })
+        findText(a.window.decorView, "أعد الاختبار")!!.performClick()
+        settle(); org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog()?.getButton(android.app.AlertDialog.BUTTON_POSITIVE)?.performClick(); settle()
+        l!!.onError("x"); println("AFTERERR " + calls); settle(); println("AFTERSETTLE " + calls); fun btns(v: View, o: MutableList<String>) { if (v is android.widget.Button) o.add(v.text.toString()); if (v is android.view.ViewGroup) for (i in 0 until v.childCount) btns(v.getChildAt(i), o) }; val bl = mutableListOf<String>(); btns(a.window.decorView, bl); println("ERRBTNS " + bl.map { it.map { c -> c.code.toString(16) }.joinToString(" ") }); println("ERRSTATE status=" + (findText(a.window.decorView,"الاختبار فشل") != null) + " done=" + (findText(a.window.decorView,"خلص") != null) + " btn=" + (findText(a.window.decorView,"جرّب") != null) + " running=" + (findText(a.window.decorView,"جاري") != null)); shot(a, "7d_speed_error")
+        org.junit.Assert.assertTrue("previous result kept and labeled after error", has("آخر اختبار تم:") && (findText(a.window.decorView, "آخر اختبار تم:") as android.widget.TextView).text.contains("74.3"))
+        org.junit.Assert.assertFalse("rows do not present old values as current", has("74.3 ميجابت/ث") || has("19.6 ميجابت/ث"))
+        SpeedTest.override = null; NetStats.override = null
+    }
 }

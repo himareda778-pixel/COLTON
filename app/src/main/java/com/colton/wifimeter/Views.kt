@@ -12,7 +12,8 @@ import kotlin.random.Random
 /** حلقة التقدّم: تدرّج لونين بيتدفق حوالين الحلقة باستمرار (لو الحركة مفعّلة). */
 class RingView(ctx: Context, private val p: Theme.P, private val animate: Boolean) : View(ctx) {
     var fraction = 0f; set(v) { field = v.coerceIn(0f, 1f); invalidate() }
-    var big = ""; var small = ""
+    var big = ""; set(v) { field = v; invalidate() }
+    var small = ""; set(v) { field = v; invalidate() }
     private var phase = 0f
     private val track = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; color = Theme.withAlpha(p.text, 30) }
     private val arc = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }

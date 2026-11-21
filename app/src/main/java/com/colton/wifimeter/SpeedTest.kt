@@ -34,7 +34,11 @@ object SpeedTest {
     private const val MAX_DOWNLOAD_MS = 15_000L
     private const val MAX_UPLOAD_MS = 15_000L
 
+    /** test-only: replaces the network run so UI states can be rendered deterministically */
+    var override: ((Listener) -> Unit)? = null
+
     fun run(scope: CoroutineScope, listener: Listener) {
+        override?.let { it(listener); return }
         scope.launch(Dispatchers.IO) {
             try {
                 val ping = measurePing()

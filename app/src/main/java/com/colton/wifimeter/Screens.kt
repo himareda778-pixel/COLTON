@@ -281,12 +281,13 @@ class SpeedScreen : Screen("اختبار السرعة") {
                     override fun onUploadProgress(mbps: Float) { valueOf(up).text = "%.1f ميجابت/ث".format(mbps); phase("رفع (ميجابت/ث)", mbps) }
                     override fun onDone(result: SpeedTest.Result) {
                         running = false; btn.text = "أعد الاختبار"; status.text = "خلص الاختبار"
+                        valueOf(ping).text = "${result.pingMs} مللي ثانية"; valueOf(down).text = "%.1f ميجابت/ث".format(result.downloadMbps); valueOf(up).text = "%.1f ميجابت/ث".format(result.uploadMbps)
                         ring.big = "%.1f".format(result.downloadMbps); ring.small = "تنزيل (ميجابت/ث)"; ring.fraction = (result.downloadMbps / 200f).coerceIn(0f, 1f)
                         val c = Calendar.getInstance(); val stamp = "${Fmt.shortDay(c.timeInMillis)} ${Fmt.hour(c.timeInMillis)}"
                         prefs.edit().putString("last_speed", "$stamp · تنزيل %.1f / رفع %.1f ميجابت/ث".format(result.downloadMbps, result.uploadMbps)).apply()
                         last.text = "آخر اختبار تم: " + prefs.getString("last_speed", "")
                     }
-                    override fun onError(message: String) { running = false; btn.text = "جرّب تاني"; status.text = "الاختبار فشل: تأكد من الاتصال بالإنترنت"; ring.big = "—"; ring.small = "فشل" }
+                    override fun onError(message: String) { running = false; btn.text = "جرّب تاني"; status.text = "الاختبار فشل: تأكد من الاتصال بالإنترنت"; ring.big = "—"; ring.small = "فشل"; listOf(ping, down, up).forEach { r -> if (valueOf(r).text == "…") valueOf(r).text = "—" } }
                 })
             }
             btn = a.pill(p, "ابدأ الاختبار") {

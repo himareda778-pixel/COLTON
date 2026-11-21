@@ -61,10 +61,12 @@ object Theme {
         return c
     }
     fun isLight(p: P) = lum(p.bgTop) > 0.4
-    /** لون النص فوق الأزرار المتدرجة: الأعلى تباينًا مع متوسط لوني الزر بين لون الخلفية ولون النص. */
+    /** لون النص فوق الأزرار المتدرجة: نختار الأعلى تباينًا مع أسوأ طرف من طرفي التدرج، ولو أقل من 4.5 نجرّب الأسود والأبيض. */
     fun onAccent(p: P): Int {
-        val mid = Color.rgb((Color.red(p.accent) + Color.red(p.accent2)) / 2, (Color.green(p.accent) + Color.green(p.accent2)) / 2, (Color.blue(p.accent) + Color.blue(p.accent2)) / 2)
-        return if (contrast(p.bgTop, mid) >= contrast(p.text, mid)) p.bgTop else p.text
+        fun worst(t: Int) = minOf(contrast(t, p.accent), contrast(t, p.accent2))
+        var best = if (worst(p.bgTop) >= worst(p.text)) p.bgTop else p.text
+        if (worst(best) < 4.5) for (t in intArrayOf(Color.BLACK, Color.WHITE)) if (worst(t) > worst(best)) best = t
+        return best
     }
     fun cardBg(p: P, radius: Float, strokeAlpha: Boolean = true) = GradientDrawable().apply {
         setColor(p.card); cornerRadius = radius

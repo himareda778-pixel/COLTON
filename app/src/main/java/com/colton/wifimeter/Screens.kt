@@ -24,7 +24,7 @@ private fun wrap(a: MainActivity, body: LinearLayout.() -> Unit): View = ScrollV
         setPadding(a.dp(16), a.dp(8), a.dp(16), a.dp(20)); body()
         // نصوص مباشرة على الخلفية المتدرجة: نضع لها خلفية شبه معتمة حتى تبقى مقروءة في أسفل التدرج
         val pp = Theme.current(a)
-        (0 until childCount).map { getChildAt(it) }.filterIsInstance<TextView>().forEach { tv ->
+        (0 until childCount).map { getChildAt(it) }.filterIsInstance<TextView>().filter { it !is Button }.forEach { tv ->
             tv.background = Theme.cardBg(pp, a.dp(14).toFloat(), false).also { it.setColor(Theme.withAlpha(pp.card, 0xE0)) }
             tv.setPadding(a.dp(14), a.dp(8), a.dp(14), a.dp(8))
             tv.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, a.dp(4), 0, a.dp(8)) }
@@ -273,7 +273,7 @@ class SpeedScreen : Screen("اختبار السرعة") {
             val prefs = a.getSharedPreferences("colton", Context.MODE_PRIVATE)
             val ring = RingView(a, p, Theme.animations(a)).apply { big = "—"; small = "جاهز" }
             addView(ring, LinearLayout.LayoutParams(a.dp(220), a.dp(220)).apply { gravity = Gravity.CENTER_HORIZONTAL; setMargins(0, a.dp(8), 0, a.dp(8)) })
-            val status = a.text(if (onWifi) "الجهاز متصل بالواي فاي. قد يستهلك الاختبار حتى نحو 200 ميجابايت على الخطوط السريعة." else "الجهاز غير متصل بالواي فاي، وسيستهلك الاختبار من باقة الجوال.", 15f, p.dim, gravity = Gravity.CENTER)
+            val status = a.text(if (onWifi) "الجهاز متصل بالواي فاي. الاستهلاك المقدَّر للاختبار نحو 200 ميجابايت على الخطوط السريعة (تقدير وليس حدًّا مضمونًا)." else "الجهاز غير متصل بالواي فاي، وسيستهلك الاختبار من باقة الجوال (نحو 200 ميجابايت تقديريًا).", 15f, p.dim, gravity = Gravity.CENTER)
             addView(status.apply { setPadding(0, 0, 0, a.dp(10)) })
             val ping = a.row(p, "أقل زمن استجابة HTTP", "—"); val down = a.row(p, "التنزيل", "—"); val up = a.row(p, "الرفع", "—")
             addView(ping); addView(down); addView(up)
@@ -283,25 +283,25 @@ class SpeedScreen : Screen("اختبار السرعة") {
             lateinit var btn: Button
             fun phase(label: String, mbps: Float) { ring.small = label; ring.big = "%.1f".format(mbps); ring.fraction = (mbps / 200f).coerceIn(0f, 1f) }
             fun go() {
-                running = true; btn.text = "جاري الاختبار…"; valueOf(ping).text = "…"; valueOf(down).text = "—"; valueOf(up).text = "—"; ring.big = "…"; ring.small = "استجابة HTTP"; ring.fraction = 0f
+                running = true; btn.alpha = 0.7f; btn.text = "جاري الاختبار…"; valueOf(ping).text = "…"; valueOf(down).text = "—"; valueOf(up).text = "—"; ring.big = "…"; ring.small = "استجابة HTTP"; ring.fraction = 0f
                 SpeedTest.run(a.lifecycleScope, object : SpeedTest.Listener {
                     override fun onPing(ms: Long) { valueOf(ping).text = "$ms مللي ثانية"; ring.small = "تنزيل (ميغابت/ث)" }
                     override fun onDownloadProgress(mbps: Float) { valueOf(down).text = "%.1f ميغابت/ث".format(mbps); phase("تنزيل (ميغابت/ث)", mbps) }
                     override fun onUploadProgress(mbps: Float) { valueOf(up).text = "%.1f ميغابت/ث".format(mbps); phase("رفع (ميغابت/ث)", mbps) }
                     override fun onDone(result: SpeedTest.Result) {
-                        running = false; btn.text = "أعد الاختبار"; status.text = "انتهى الاختبار"
+                        running = false; btn.alpha = 1f; btn.text = "أعد الاختبار"; status.text = "انتهى الاختبار"
                         valueOf(ping).text = "${result.pingMs} مللي ثانية"; valueOf(down).text = "%.1f ميغابت/ث".format(result.downloadMbps); valueOf(up).text = "%.1f ميغابت/ث".format(result.uploadMbps)
                         ring.big = "%.1f".format(result.downloadMbps); ring.small = "تنزيل (ميغابت/ث)"; ring.fraction = (result.downloadMbps / 200f).coerceIn(0f, 1f)
                         val c = Calendar.getInstance(); val stamp = "${Fmt.shortDay(c.timeInMillis)} ${Fmt.hour(c.timeInMillis)}"
                         prefs.edit().putString("last_speed", "$stamp · تنزيل %.1f / رفع %.1f ميغابت/ث".format(result.downloadMbps, result.uploadMbps)).apply()
                         last.text = "آخر اختبار أُجري: " + prefs.getString("last_speed", "")
                     }
-                    override fun onError(message: String) { running = false; btn.text = "أعد المحاولة"; status.text = "فشل الاختبار. تحقق من الاتصال بالإنترنت"; ring.big = "—"; ring.small = "فشل"; listOf(ping, down, up).forEach { r -> if (valueOf(r).text == "…") valueOf(r).text = "—" } }
+                    override fun onError(message: String) { running = false; btn.alpha = 1f; btn.text = "أعد المحاولة"; status.text = "فشل الاختبار. تحقق من الاتصال بالإنترنت"; ring.big = "—"; ring.small = "فشل"; listOf(ping, down, up).forEach { r -> if (valueOf(r).text == "…") valueOf(r).text = "—" } }
                 })
             }
             btn = a.pill(p, "ابدأ الاختبار") {
                 if (running) return@pill
-                if (onWifi) go() else AlertDialog.Builder(a).setMessage("الجهاز غير متصل بالواي فاي. هل تريد المتابعة والاستهلاك من باقة الجوال؟").setPositiveButton("متابعة") { _, _ -> go() }.setNegativeButton("إلغاء", null).show()
+                if (onWifi) go() else AlertDialog.Builder(a).setMessage("الجهاز غير متصل بالواي فاي. سيستهلك الاختبار من باقة الجوال نحو 200 ميجابايت تقديريًا. هل تريد المتابعة؟").setPositiveButton("متابعة") { _, _ -> go() }.setNegativeButton("إلغاء", null).show()
             }
             addView(btn); addView(last)
         }

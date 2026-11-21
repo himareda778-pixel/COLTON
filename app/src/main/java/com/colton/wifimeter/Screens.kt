@@ -115,7 +115,9 @@ class UsageScreen : Screen("الاستهلاك") {
     private fun month(a: MainActivity, p: Theme.P, l: LinearLayout, redraw: () -> Unit) {
         val ms = NetStats.monthStart(anchor)
         nav(a, p, l, Fmt.monthYear(ms), { anchor = NetStats.addMonths(ms, -1); redraw() }, { anchor = NetStats.addMonths(ms, 1); redraw() })
-        val total = a.text("جاري القراءة…", 15f, p.dim, gravity = Gravity.CENTER); l.addView(total)
+        val total = a.text("جاري القراءة…", 17f, p.text, true, gravity = Gravity.CENTER)
+        val diff = a.text("", 12f, p.dim, gravity = Gravity.CENTER)
+        l.addView(a.column(p).apply { addView(total); addView(diff) })
         val grid = GridLayout(a).apply { columnCount = 7; layoutDirection = View.LAYOUT_DIRECTION_RTL; setPadding(0, a.dp(8), 0, 0) }
         l.addView(grid)
         val names = listOf("سبت", "حد", "إتنين", "تلات", "أربع", "خميس", "جمعة")
@@ -151,7 +153,7 @@ class UsageScreen : Screen("الاستهلاك") {
                 bg {
                     val first = NetStats.firstRecorded(a)
                     val whole = if (first == null) null else NetStats.rawTotal(a, maxOf(ms, first), minOf(end, now))
-                    ui { if (whole != null && any) total.text = total.text.toString() + "\nالشهر كله ${Fmt.size(a, whole)} · الفرق ${Fmt.size(a, kotlin.math.abs(whole - sum))} (تقريب النظام)" }
+                    ui { if (whole != null && any) diff.text = "الشهر كله ${Fmt.size(a, whole)} · الفرق ${Fmt.size(a, kotlin.math.abs(whole - sum))} (تقريب النظام)" }
                 }
             }
         }

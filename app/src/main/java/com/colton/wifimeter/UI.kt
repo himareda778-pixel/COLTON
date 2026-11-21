@@ -31,11 +31,11 @@ fun Context.column(p: Theme.P, pad: Int = 16, card: Boolean = true): LinearLayou
 }
 
 fun Context.pill(p: Theme.P, label: String, filled: Boolean = true, onClick: () -> Unit): Button = Button(this).apply {
-    text = label; setTextColor(if (filled) Theme.onAccent(p) else p.accent); isAllCaps = false
+    text = label; setTextColor(if (filled) Theme.onAccent(p) else p.text); isAllCaps = false
     setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f); typeface = Typeface.DEFAULT_BOLD
     background = GradientDrawable().apply {
         cornerRadius = dp(24).toFloat()
-        if (filled) colors = intArrayOf(p.accent, p.accent2).also { orientation = GradientDrawable.Orientation.RIGHT_LEFT } else { setColor(0); setStroke(dp(2), p.accent) }
+        if (filled) colors = intArrayOf(p.accent, p.accent2).also { orientation = GradientDrawable.Orientation.RIGHT_LEFT } else { setColor(Theme.withAlpha(p.card, 150)); setStroke(dp(2), Theme.withAlpha(p.text, 150)) }
     }
     minHeight = dp(48); minimumHeight = dp(48)
     layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 0, 0, dp(8)) }

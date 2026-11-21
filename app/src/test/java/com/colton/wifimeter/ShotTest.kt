@@ -125,7 +125,7 @@ class ShotTest {
 
     @Test fun calmThemeScreens() {
         NetStats.override = Demo(); synthetic = true
-        listOf("calm_deep_ocean", "obsidian_sky", "soft_desert_sands", "vaporwave_pastel").forEach { id ->
+        listOf("calm_deep_ocean", "misty_forest", "soft_desert_sands", "vice").forEach { id ->
             Theme.set(RuntimeEnvironment.getApplication(), id); val a = open(); val bn = nav(a.window.decorView)!!
             bn.selectedItemId = 1; settle(); shot(a, "c_${id}_usage")
             bn.selectedItemId = 3; settle(); shot(a, "c_${id}_settings")

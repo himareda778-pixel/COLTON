@@ -20,15 +20,8 @@ object Theme {
         P("vice", "فايس سيتي", c("#12062B"), c("#C2185B"), c("#2A0F45"), c("#FF3FA4"), c("#35E0FF"), c("#FFF1FA"), c("#E7B5D8")),
         P("calm_deep_ocean", "أعماق المحيط الهادئ", c("#F4F9FD"), c("#E6F2FA"), c("#E6F2FA"), c("#3B82A6"), c("#56B4D3"), c("#1E3A5F"), c("#64748B"), flat = true),
         P("misty_forest", "ضباب الغابة", c("#F5F8F6"), c("#E8F0EB"), c("#E8F0EB"), c("#4A7C59"), c("#84A98C"), c("#1F3626"), c("#526B5C"), flat = true),
-        P("obsidian_sky", "سماء الليل الأوبسيديان", c("#12161F"), c("#1B2230"), c("#1B2230"), c("#60A5FA"), c("#7DD3FC"), c("#F1F5F9"), c("#94A3B8"), flat = true),
         P("soft_desert_sands", "رمال الصحراء الناعمة", c("#FAF8F5"), c("#F2ECE1"), c("#F2ECE1"), c("#B08968"), c("#DDB892"), c("#4A3B32"), c("#7F6A5D"), flat = true),
-        P("misty_mountains", "ضباب الجبال", c("#F6F8FA"), c("#EBF0F5"), c("#EBF0F5"), c("#5C768D"), c("#8FA8BE"), c("#243442"), c("#607282"), flat = true),
-        P("soft_aurora", "الشفق القطبي الهادئ", c("#131822"), c("#1D2432"), c("#1D2432"), c("#4ADE80"), c("#C084FC"), c("#F1F5F9"), c("#94A3B8"), flat = true),
-        P("calm_lavender", "حقول اللافندر الناعمة", c("#F9F7FC"), c("#F0EBF8"), c("#F0EBF8"), c("#8B6BAE"), c("#B89FD4"), c("#2E233D"), c("#6B5B7B"), flat = true),
-        P("matcha_zen", "الشاي الأخضر الياباني", c("#F7F9F4"), c("#EBF0E4"), c("#EBF0E4"), c("#6B8E55"), c("#A3B899"), c("#283322"), c("#5C6B54"), flat = true),
-        P("arctic_glacier", "الأنهار الجليدية", c("#F8FAFC"), c("#EFF6FF"), c("#EFF6FF"), c("#4B9CD3"), c("#7CC6FE"), c("#1E293B"), c("#64748B"), flat = true),
-        P("volcanic_ash", "الرماد البركاني", c("#18181B"), c("#27272A"), c("#27272A"), c("#A1A1AA"), c("#D4A373"), c("#F4F4F5"), c("#A1A1AA"), flat = true),
-        P("vaporwave_pastel", "غروب الباستيل", c("#191624"), c("#242033"), c("#242033"), c("#E07A9B"), c("#76C7D6"), c("#F3EFFA"), c("#B4A9C9"), flat = true)
+        P("calm_lavender", "حقول اللافندر الناعمة", c("#F9F7FC"), c("#F0EBF8"), c("#F0EBF8"), c("#8B6BAE"), c("#B89FD4"), c("#2E233D"), c("#6B5B7B"), flat = true)
     )
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("colton", Context.MODE_PRIVATE)

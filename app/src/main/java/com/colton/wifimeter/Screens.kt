@@ -138,7 +138,7 @@ class UsageScreen : Screen("الاستهلاك") {
         val cells = HashMap<Long, TextView>()
         days.forEach { day ->
             val tv = a.text("${Fmt.dayNum(day)}\n…", 14f, p.text, true, gravity = Gravity.CENTER).apply {
-                setPadding(0, a.dp(8), 0, a.dp(8)); background = Theme.cardBg(p, a.dp(12).toFloat(), false); setLineSpacing(0f, 0.95f)
+                setPadding(a.dp(2), a.dp(4), a.dp(2), a.dp(4)); background = Theme.cardBg(p, a.dp(12).toFloat(), false); setLineSpacing(0f, 0.95f); includeFontPadding = false; maxLines = 2; setAutoSizeTextTypeUniformWithConfiguration(9, 14, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
                 isClickable = true; setOnClickListener { a.openUsageDay(day) }; pressable()
             }
             cells[day] = tv
@@ -153,7 +153,7 @@ class UsageScreen : Screen("الاستهلاك") {
                 res.forEach { (day, dd) ->
                     val tv = cells[day]!!; val t = dd?.total
                     if (t != null) { sum += t; any = true }
-                    tv.text = "${Fmt.dayNum(day)}\n" + (if (day > now) "" else if (t == null) "—" else Fmt.sizeShort(a, t))
+                    tv.text = "${Fmt.dayNum(day)}\n" + (if (day > now) "" else if (t == null) "—" else Fmt.sizeShort(a, t).replace(' ', '\u00A0'))
                     if (t != null) tv.background = Theme.cardBg(p, a.dp(10).toFloat(), false).also { it.setColor(Theme.withAlpha(p.accent, 40 + (170 * t / max).toInt())); it.cornerRadius = a.dp(12).toFloat() }
                 }
                 total.text = if (any) "مجموع الأيام ${Fmt.size(a, sum)}" else "لا توجد بيانات مسجلة لهذا الشهر"
@@ -283,6 +283,7 @@ class SpeedScreen : Screen("اختبار السرعة") {
             lateinit var btn: Button
             fun phase(label: String, mbps: Float) { ring.small = label; ring.big = "%.1f".format(mbps); ring.fraction = (mbps / 200f).coerceIn(0f, 1f) }
             fun go() {
+                if (running) return
                 running = true; btn.alpha = 0.7f; btn.text = "جاري الاختبار…"; valueOf(ping).text = "…"; valueOf(down).text = "—"; valueOf(up).text = "—"; ring.big = "…"; ring.small = "استجابة HTTP"; ring.fraction = 0f
                 SpeedTest.run(a.lifecycleScope, object : SpeedTest.Listener {
                     override fun onPing(ms: Long) { valueOf(ping).text = "$ms مللي ثانية"; ring.small = "تنزيل (ميغابت/ث)" }

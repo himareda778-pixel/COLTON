@@ -8,7 +8,6 @@ import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.RectF
 import android.graphics.Shader
-import android.graphics.SweepGradient
 import android.graphics.drawable.Drawable
 import android.util.AttributeSet
 import android.view.MotionEvent
@@ -174,8 +173,8 @@ class DayRingView @JvmOverloads constructor(context: Context, attrs: AttributeSe
     private val oval = RectF()
 
     /**
-     * سريان زخرفي حوالين الحلقة من أول القوس لآخره بنفس ألوانها (0..1).
-     * مجرد حركة شكلية: مش بتمثل سرعة نت لحظية ولا بتغير أي رقم.
+     * فقاعات زخرفية بتطلع لفوق في مساحة الحلقة بألوان أقواسها (0..1).
+     * مجرد حركة شكلية: مش بتمثل سرعة نت لحظية ولا استهلاك ولا بتغير أي رقم.
      */
     var flowPhase: Float = -1f
         private set
@@ -183,10 +182,7 @@ class DayRingView @JvmOverloads constructor(context: Context, attrs: AttributeSe
     private var flowStart = 0L
     private val flowPeriodMs = 5200L
 
-    private val flowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeCap = Paint.Cap.BUTT
-    }
+    private val bubblePaint = Paint(Paint.ANTI_ALIAS_FLAG)
 
     /** الشاشة نفسها بتوقفه في onPause (النشاط مش قدام المستخدم). */
     var flowEnabled: Boolean = true
@@ -245,48 +241,37 @@ class DayRingView @JvmOverloads constructor(context: Context, attrs: AttributeSe
         return android.graphics.Color.rgb(r, g, b)
     }
 
-    /** ذيل لامع بيمشي فوق الأقواس من البداية للنهاية: ألوان القوس نفسه فاتحة، بتتلاشى للخلف. */
-    private fun drawFlow(canvas: Canvas) {
-        if (flowPhase < 0f || angles.isEmpty()) return
-        // يبدأ من أول أول قوس وينتهي عند نهاية آخر قوس، وبعدين يعيد
-        val firstIdx = slices.indices.firstOrNull { angles[it * 2 + 1] > 0f } ?: return
-        val lastIdx = slices.indices.lastOrNull { angles[it * 2 + 1] > 0f } ?: return
-        val from = angles[firstIdx * 2]
-        val to = angles[lastIdx * 2] + angles[lastIdx * 2 + 1]
-        val span = to - from
-        val tail = 55f
-        val head = from + (span + tail) * flowPhase
-        fun norm(a: Float): Float = (((a % 360f) + 360f) % 360f)
-        val p0 = norm(head - tail) / 360f
-        val p1 = norm(head) / 360f
-        val eps = 0.0008f
-        val cx = oval.centerX()
-        val cy = oval.centerY()
-        slices.forEachIndexed { i, s ->
-            val sweep = angles[i * 2 + 1]
-            if (sweep <= 0f) return@forEachIndexed
-            val dim = if (selectedHour >= 0 && s.key != selectedHour) 0.35f else 1f
-            val full = (android.graphics.Color.argb((210f * dim).toInt(), 0, 0, 0) and 0xFF000000.toInt()) or
-                (lighten(s.color, 0.55f) and 0x00FFFFFF)
-            val clear = full and 0x00FFFFFF
-            val colors: IntArray
-            val pos: FloatArray
-            if (p0 < p1) {
-                colors = intArrayOf(clear, clear, full, clear, clear)
-                pos = floatArrayOf(0f, p0, p1, minOf(p1 + eps, 1f), 1f)
-            } else {
-                // الذيل بيعدّي على خط الصفر: جزء في آخر الدايرة وجزء في أولها
-                val t0 = (360f - norm(head - tail)) / tail
-                val tailAtZero = ((full ushr 24) * t0).toInt().coerceIn(0, 255)
-                val atZero = (tailAtZero shl 24) or (clear and 0x00FFFFFF)
-                colors = intArrayOf(atZero, full, clear, clear, atZero)
-                pos = floatArrayOf(0f, p1, minOf(p1 + eps, p0), p0, 1f)
-            }
-            flowPaint.shader = SweepGradient(cx, cy, colors, pos)
-            flowPaint.strokeWidth = (if (s.key == selectedHour) selStroke else baseStroke) * 0.6f
-            canvas.drawArc(oval, angles[i * 2], sweep, false, flowPaint)
+    /**
+     * فقاعات صاعدة في كامل مربع العرض (مش محبوسة جوه إطار الحلقة): كل فقاعة ليها موضع وسرعة
+     * وحجم ثابتين مشتقين من رقمها، فالإطار الواحد حتمي والحركة متواصلة مع الوقت.
+     * ألوانها من أقواس الفترات المسجلة مفتوحة، وشفافيتها بتدخل وتخرج بنعومة.
+     */
+    private fun drawBubbles(canvas: Canvas) {
+        if (flowPhase < 0f) return
+        val w = width.toFloat()
+        val hgt = height.toFloat()
+        if (w <= 0f || hgt <= 0f) return
+        val colors = slices.filter { it.bytes > 0L }.map { it.color }
+        val elapsed = android.os.SystemClock.uptimeMillis() - flowStart
+        val travel = hgt + 24f * density
+        val n = 12
+        for (i in 0 until n) {
+            val seed = (i * 2654435761L) and 0xFFFFFFFFL
+            val x0 = ((seed % 1000L) / 1000f) * w
+            val speed = 0.000045f + (((seed / 1000L) % 100L) / 100f) * 0.000055f
+            val off = ((seed / 100000L) % 1000L) / 1000f
+            val r = (3f + (((seed / 100000000L) % 100L) / 100f) * 6f) * density
+            val p = (elapsed * speed + off) % 1f
+            val y = hgt + r - p * travel
+            val x = x0 + sin(p * 2 * Math.PI + i).toFloat() * 8f * density
+            val alpha = (sin(p * Math.PI) * 130).toInt().coerceIn(0, 150)
+            val base = if (colors.isNotEmpty()) colors[i % colors.size] else trackColor
+            bubblePaint.color = (lighten(base, 0.35f) and 0x00FFFFFF) or (alpha shl 24)
+            canvas.drawCircle(x, y, r, bubblePaint)
+            // لمعة صغيرة فوق شمال الفقاعة
+            bubblePaint.color = (lighten(base, 0.7f) and 0x00FFFFFF) or ((alpha * 2 / 3) shl 24)
+            canvas.drawCircle(x - r * 0.3f, y - r * 0.3f, r * 0.35f, bubblePaint)
         }
-        flowPaint.shader = null
     }
 
     // زاوية البداية والمسح لكل شريحة (من فوق، مع عقارب الساعة)
@@ -332,6 +317,12 @@ class DayRingView @JvmOverloads constructor(context: Context, attrs: AttributeSe
         trackPaint.strokeWidth = baseStroke * 0.55f
         canvas.drawOval(oval, trackPaint)
 
+        // الفقاعات الزخرفية ورا الأقواس عشان الأقواس تفضل واضحة
+        if (flowActive) {
+            flowPhase = ((android.os.SystemClock.uptimeMillis() - flowStart) % flowPeriodMs).toFloat() / flowPeriodMs
+            drawBubbles(canvas)
+        }
+
         val hasSelection = selectedHour >= 0
         slices.forEachIndexed { i, s ->
             val sweep = angles.getOrElse(i * 2 + 1) { 0f }
@@ -354,11 +345,7 @@ class DayRingView @JvmOverloads constructor(context: Context, attrs: AttributeSe
         }
         arcPaint.shader = null
         arcPaint.alpha = 255
-        if (flowActive) {
-            flowPhase = ((android.os.SystemClock.uptimeMillis() - flowStart) % flowPeriodMs).toFloat() / flowPeriodMs
-            drawFlow(canvas)
-            postInvalidateOnAnimation()
-        }
+        if (flowActive) postInvalidateOnAnimation()
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {

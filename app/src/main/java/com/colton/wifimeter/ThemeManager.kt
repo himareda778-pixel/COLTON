@@ -85,7 +85,28 @@ object ThemeManager {
             Color.parseColor("#2A1557"), Color.parseColor("#3C2070"),
             Color.parseColor("#FF3CAC"), Color.parseColor("#C9188C"), Color.parseColor("#35E0E6"),
             Color.parseColor("#FFF4FB"), Color.parseColor("#C9A9E0"),
-            Color.parseColor("#5A3A92"))
+            Color.parseColor("#5A3A92")),
+        Palette("sky", R.string.theme_sky,
+            Color.parseColor("#061626"), Color.parseColor("#0E3350"), Color.parseColor("#14507A"),
+            Color.parseColor("#061626"), Color.parseColor("#0A2438"),
+            Color.parseColor("#0E2C44"), Color.parseColor("#123C5C"),
+            Color.parseColor("#38BDF8"), Color.parseColor("#1D87C4"), Color.parseColor("#A5E8FF"),
+            Color.parseColor("#EBF6FD"), Color.parseColor("#9CC6E0"),
+            Color.parseColor("#2E5E84")),
+        Palette("cocoa", R.string.theme_cocoa,
+            Color.parseColor("#1A120C"), Color.parseColor("#3A2718"), Color.parseColor("#57371F"),
+            Color.parseColor("#1A120C"), Color.parseColor("#241811"),
+            Color.parseColor("#2E1F14"), Color.parseColor("#3D2A1B"),
+            Color.parseColor("#E0A458"), Color.parseColor("#B97F3A"), Color.parseColor("#FFD9A0"),
+            Color.parseColor("#F9F0E4"), Color.parseColor("#D4B696"),
+            Color.parseColor("#6B4E33")),
+        Palette("gold", R.string.theme_gold,
+            Color.parseColor("#171204"), Color.parseColor("#33270A"), Color.parseColor("#4D3A10"),
+            Color.parseColor("#171204"), Color.parseColor("#211A08"),
+            Color.parseColor("#2A210B"), Color.parseColor("#3A2E10"),
+            Color.parseColor("#F2C14E"), Color.parseColor("#C99A2E"), Color.parseColor("#FFE9A8"),
+            Color.parseColor("#FBF5E2"), Color.parseColor("#D9C89A"),
+            Color.parseColor("#6B5730"))
     )
 
     private const val PREFS = "colton_prefs"

@@ -389,6 +389,43 @@ object UsageHistory {
         return buildWeek(weekStart, weekEndExclusive, now, sanitize(rows)) { uids -> resolveUids(context, uids) }
     }
 
+    /**
+     * إجماليات أيام فترة (لخلايا كالندر الشهر): مجموع الفترات الكاملة جوه كل يوم.
+     * نفس قاعدة الأسبوع: الفترة اللي بتعدي حد اليوم مش بتتحسب فيه، واليوم اللي مفيش فترات كاملة فيه hasData=false (مش صفر مؤكد).
+     * دالة نقية قابلة للاختبار.
+     */
+    fun buildDaysTotals(firstDay: Long, lastDay: Long, rows: List<Row>): List<DayTotalRow> {
+        val days = ArrayList<DayTotalRow>()
+        var d = firstDay
+        while (d <= lastDay) {
+            val dEnd = d + DAY_MILLIS
+            var total = 0L
+            var has = false
+            for (r in rows) {
+                if (r.bytes > 0L && r.start >= d && r.end <= dEnd) {
+                    total += r.bytes
+                    has = true
+                }
+            }
+            days.add(DayTotalRow(dayLabel(d), d, total, has))
+            d = dEnd
+        }
+        return days
+    }
+
+    /** إجماليات أيام الشهر الحالي لحد النهاردة من استعلام واحد. لازم يتنادى من خيط خلفية. */
+    fun loadMonthTotals(context: Context): List<DayTotalRow> {
+        val days = daysOfMonthUpToToday()
+        if (days.isEmpty()) return emptyList()
+        val today = dayStartOf(System.currentTimeMillis())
+        val nsm = context.getSystemService(Context.NETWORK_STATS_SERVICE) as NetworkStatsManager
+        var rows: List<Row> = emptyList()
+        try {
+            rows = readRows(nsm, days.first() - DAY_MILLIS, today + 2 * DAY_MILLIS)
+        } catch (e: SecurityException) { throw e } catch (e: Exception) { /* غير متاحة، مش صفر */ }
+        return buildDaysTotals(days.first(), days.last(), sanitize(rows))
+    }
+
     fun buildWeek(
         weekStart: Long, weekEndExclusive: Long, now: Long, rows: List<Row>,
         resolve: (Collection<Int>) -> List<AppInfo>

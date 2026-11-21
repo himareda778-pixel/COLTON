@@ -71,25 +71,30 @@ class MainActivity : AppCompatActivity() {
     private lateinit var hourChart: HourChartView
     private lateinit var tvPeak: TextView
     private lateinit var hourBlock: View
-    private lateinit var hourPills: FlowLayout
-    private lateinit var hourDetailPanel: LinearLayout
+    private lateinit var btnTabIntervals: androidx.appcompat.widget.AppCompatButton
+    private lateinit var btnTabTimeline: androidx.appcompat.widget.AppCompatButton
+    private lateinit var intervalsContainer: LinearLayout
+    private lateinit var tvTimelineHint: TextView
+    private lateinit var dayTimeline: DayTimelineView
     private lateinit var dayBlock: View
     private lateinit var dayRowsContainer: LinearLayout
-    private lateinit var appRowsContainer: LinearLayout
-    private lateinit var tvAppsHeader: TextView
-    private lateinit var tvAppsSub: TextView
+    private lateinit var tvDaysHint: TextView
     private lateinit var tvUsageStatus: TextView
     private lateinit var drawerPanel: View
     private lateinit var themeChipsContainer: LinearLayout
 
+    private enum class DayTab { INTERVALS, TIMELINE }
+
     private var testRunning = false
     private var mode = Mode.DAY
+    private var dayTab = DayTab.INTERVALS
     private var selectedDayStart: Long = 0L
     private var selectedWeekStart: Long = 0L
     private var selectedWeekEnd: Long = 0L
     private var cachedDay: UsageHistory.DayData? = null
     private var cachedWeek: UsageHistory.WeekData? = null
-    private var selectedHour: Int = -1
+    private var monthTotals: Map<Long, UsageHistory.DayTotalRow>? = null
+    private var monthTotalsLoading = false
 
     /** ألوان نيون ثابتة لتمييز التطبيقات في الخط الزمني (نقاط وأعمدة)، جزء من التصميم المعتمد. */
     private val appTimelineColors = listOf(
@@ -141,13 +146,14 @@ class MainActivity : AppCompatActivity() {
         hourChart = findViewById(R.id.hourChart)
         tvPeak = findViewById(R.id.tvPeak)
         hourBlock = findViewById(R.id.hourBlock)
-        hourPills = findViewById(R.id.hourPills)
-        hourDetailPanel = findViewById(R.id.hourDetailPanel)
+        btnTabIntervals = findViewById(R.id.btnTabIntervals)
+        btnTabTimeline = findViewById(R.id.btnTabTimeline)
+        intervalsContainer = findViewById(R.id.intervalsContainer)
+        tvTimelineHint = findViewById(R.id.tvTimelineHint)
+        dayTimeline = findViewById(R.id.dayTimeline)
         dayBlock = findViewById(R.id.dayBlock)
         dayRowsContainer = findViewById(R.id.dayRowsContainer)
-        appRowsContainer = findViewById(R.id.appRowsContainer)
-        tvAppsHeader = findViewById(R.id.tvAppsHeader)
-        tvAppsSub = findViewById(R.id.tvAppsSub)
+        tvDaysHint = findViewById(R.id.tvDaysHint)
         tvUsageStatus = findViewById(R.id.tvUsageStatus)
         drawerPanel = findViewById(R.id.drawerPanel)
         themeChipsContainer = findViewById(R.id.themeChipsContainer)
@@ -157,7 +163,8 @@ class MainActivity : AppCompatActivity() {
         val weeks = UsageHistory.weeksOfMonthUpToToday()
         weeks.lastOrNull()?.let { selectedWeekStart = it.first; selectedWeekEnd = it.second }
 
-        btnMenu.setOnClickListener { drawerLayout.openDrawer(Gravity.LEFT) }
+        // زر القائمة على اليمين في الواجهة العربية، والقائمة بتفتح من نفس الناحية
+        btnMenu.setOnClickListener { drawerLayout.openDrawer(Gravity.RIGHT) }
 
         bottomNav.setOnItemSelectedListener { item ->
             when (item.itemId) {
@@ -169,14 +176,28 @@ class MainActivity : AppCompatActivity() {
 
         btnModeDay.setOnClickListener { setMode(Mode.DAY) }
         btnModeWeek.setOnClickListener { setMode(Mode.WEEK) }
-        btnRefresh.setOnClickListener { cachedDay = null; cachedWeek = null; loadUsage() }
+        btnRefresh.setOnClickListener {
+            cachedDay = null; cachedWeek = null; monthTotals = null
+            ensureMonthTotals()
+            loadUsage()
+        }
         btnStart.setOnClickListener { startSpeedTest() }
         btnGrantUsage.setOnClickListener {
             startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
         }
 
-        dayRing.onSliceClick = { hour ->
-            cachedDay?.let { selectHour(hour, it) }
+        btnTabIntervals.setOnClickListener { setDayTab(DayTab.INTERVALS) }
+        btnTabTimeline.setOnClickListener { setDayTab(DayTab.TIMELINE) }
+
+        // الدوس على الحلقة يفتح قائمة الفترات
+        dayRing.onSliceClick = {
+            setDayTab(DayTab.INTERVALS)
+            (usageSection as? android.widget.ScrollView)?.post {
+                val r = android.graphics.Rect()
+                intervalsContainer.getDrawingRect(r)
+                (usageSection as android.widget.ScrollView).offsetDescendantRectToMyCoords(intervalsContainer, r)
+                (usageSection as android.widget.ScrollView).smoothScrollTo(0, (r.top - dp(90)).coerceAtLeast(0))
+            }
         }
 
         addButtonAnimations(findViewById(R.id.rootLayout))
@@ -341,12 +362,43 @@ class MainActivity : AppCompatActivity() {
     private fun setMode(m: Mode) {
         if (mode == m && (cachedDay != null || cachedWeek != null)) return
         mode = m
-        selectedHour = -1
         styleModeButtons()
         buildSelectorChips()
         cachedDay = null
         cachedWeek = null
         loadUsage()
+    }
+
+    /** تبديل تبويب تفاصيل اليوم: قائمة الفترات أو الرسم الزمني. */
+    private fun setDayTab(tab: DayTab) {
+        dayTab = tab
+        styleTabButtons()
+        intervalsContainer.visibility = if (tab == DayTab.INTERVALS) View.VISIBLE else View.GONE
+        dayTimeline.visibility = if (tab == DayTab.TIMELINE) View.VISIBLE else View.GONE
+        tvTimelineHint.visibility = if (tab == DayTab.TIMELINE) View.VISIBLE else View.GONE
+    }
+
+    /** زر التبويب المختار مملوء بتدرج الثيم، والتاني بإطار بس - نفس أسلوب أزرار النمط. */
+    private fun styleTabButtons() {
+        val p = ThemeManager.current(this)
+        fun style(b: androidx.appcompat.widget.AppCompatButton, on: Boolean) {
+            if (on) {
+                b.background = GradientDrawable(
+                    GradientDrawable.Orientation.TL_BR,
+                    ThemeManager.accentGradient(p)
+                ).apply { cornerRadius = dp(14).toFloat() }
+                b.setTextColor(Color.WHITE)
+            } else {
+                b.background = GradientDrawable().apply {
+                    cornerRadius = dp(14).toFloat()
+                    setColor(Color.TRANSPARENT)
+                    setStroke(dp(1), p.accentDark)
+                }
+                b.setTextColor(p.accent)
+            }
+        }
+        style(btnTabIntervals, dayTab == DayTab.INTERVALS)
+        style(btnTabTimeline, dayTab == DayTab.TIMELINE)
     }
 
     /** الزرار المختار مملوء بتدرج ألوان الثيم، والتاني بإطار بس. */
@@ -468,20 +520,16 @@ class MainActivity : AppCompatActivity() {
             }
             if (i < leadEmpty) {
                 row!!.addView(View(this).apply {
-                    layoutParams = LinearLayout.LayoutParams(0, dp(40), 1f)
+                    layoutParams = LinearLayout.LayoutParams(0, dp(46), 1f)
                 })
                 continue
             }
             val dayStart = days[i - leadEmpty]
             val selected = dayStart == selectedDayStart
             val isToday = dayStart == today
-            row!!.addView(TextView(this).apply {
-                text = UsageHistory.dayOfMonthLabel(dayStart)
-                textSize = 14f
+            val cellView = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
-                setTypeface(typeface, if (selected || isToday) android.graphics.Typeface.BOLD
-                else android.graphics.Typeface.NORMAL)
-                setTextColor(if (selected) Color.WHITE else p.text)
                 background = when {
                     selected -> GradientDrawable(
                         GradientDrawable.Orientation.TL_BR,
@@ -494,27 +542,69 @@ class MainActivity : AppCompatActivity() {
                     }
                     else -> null
                 }
-                layoutParams = LinearLayout.LayoutParams(0, dp(40), 1f).apply {
+                layoutParams = LinearLayout.LayoutParams(0, dp(46), 1f).apply {
                     marginStart = dp(2); marginEnd = dp(2)
                 }
                 setOnClickListener {
                     if (selectedDayStart != dayStart) {
                         selectedDayStart = dayStart
-                        selectedHour = -1
                         cachedDay = null
                         buildSelectorChips()
                         loadUsage()
                     }
                 }
+            }
+            cellView.addView(TextView(this).apply {
+                text = UsageHistory.dayOfMonthLabel(dayStart)
+                textSize = 13f
+                gravity = Gravity.CENTER
+                setTypeface(typeface, if (selected || isToday) android.graphics.Typeface.BOLD
+                else android.graphics.Typeface.NORMAL)
+                setTextColor(if (selected) Color.WHITE else p.text)
             })
+            // إجمالي اليوم المكتمل في الخلية: رقم من سجل النظام، واليوم اللي مفيش تسجيل بيبقى فاضي (مش صفر مؤكد)
+            val totals = monthTotals
+            if (totals != null) {
+                val t = totals[dayStart]
+                cellView.addView(TextView(this).apply {
+                    text = if (t != null && t.hasData) cellBytesLabel(t.bytes) else ""
+                    textSize = 8f
+                    gravity = Gravity.CENTER
+                    setTextColor(if (selected) Color.WHITE else p.textDim)
+                })
+            }
+            row!!.addView(cellView)
         }
         // أكمل الصف الأخير بخلايا فاضية بنفس العرض عشان الأعمدة تفضل متساوية
         val lastRowCells = totalCells % 7
         if (lastRowCells != 0 && row != null) {
             for (i in lastRowCells until 7) {
                 row!!.addView(View(this).apply {
-                    layoutParams = LinearLayout.LayoutParams(0, dp(40), 1f)
+                    layoutParams = LinearLayout.LayoutParams(0, dp(46), 1f)
                 })
+            }
+        }
+    }
+
+    /** صيغة مختصرة لخلية الكالندر: بالميجابايت دايمًا (مفيش تحويل جيجا). */
+    private fun cellBytesLabel(bytes: Long): String {
+        val mb = bytes / (1024.0 * 1024.0)
+        return String.format(Locale.US, "%d MB", Math.round(mb))
+    }
+
+    /** إجماليات أيام الشهر للخلايا: بتتجاب في الخلفية مرة واحدة وبتعيد بناء الشبكة لما توصل. */
+    private fun ensureMonthTotals() {
+        if (monthTotals != null || monthTotalsLoading || !hasUsageAccess()) return
+        monthTotalsLoading = true
+        lifecycleScope.launch {
+            val rows = withContext(Dispatchers.IO) {
+                try { UsageHistory.loadMonthTotals(applicationContext) }
+                catch (e: Exception) { null }
+            }
+            monthTotalsLoading = false
+            if (rows != null) {
+                monthTotals = rows.associateBy { it.dayStart }
+                if (mode == Mode.DAY && selectorCalendar.visibility == View.VISIBLE) buildCalendarGrid()
             }
         }
     }
@@ -527,6 +617,7 @@ class MainActivity : AppCompatActivity() {
             selectorScroll.visibility = View.GONE
             selectorCalendar.visibility = View.VISIBLE
             buildCalendarGrid()
+            ensureMonthTotals()
         } else {
             selectorScroll.visibility = View.VISIBLE
             selectorCalendar.visibility = View.GONE
@@ -563,10 +654,8 @@ class MainActivity : AppCompatActivity() {
         if (m == Mode.DAY && cachedDay != null) { renderDay(cachedDay!!); return }
         if (m == Mode.WEEK && cachedWeek != null) { renderWeek(cachedWeek!!); return }
 
-        hourPills.removeAllViews()
-        hourDetailPanel.removeAllViews()
+        intervalsContainer.removeAllViews()
         dayRowsContainer.removeAllViews()
-        appRowsContainer.removeAllViews()
         tvUsageStatus.text = getString(R.string.usage_loading)
 
         val dStart = selectedDayStart
@@ -644,13 +733,12 @@ class MainActivity : AppCompatActivity() {
         dayRing.slices = recordedIdx.map { k ->
             DayRingView.Slice(k, data.slots[k].bytes, colors[k] ?: ThemeManager.current(this).accent)
         }
-        if (selectedHour >= data.slots.size) selectedHour = -1
-        dayRing.selectedHour = selectedHour
+        dayRing.selectedHour = -1
 
         // صفر من غير تسجيل ≠ صفر مؤكد.
         tvRingTotal.text = if (data.hasData) formatBytes(data.total) else "—"
         tvRingSub.text = if (recordedIdx.isEmpty()) "مفيش فترات مسجلة"
-        else "إجمالي التطبيقات المسجلة · ${recordedIdx.size} فترات" +
+        else "إجمالي الفترات المسجلة · ${recordedIdx.size} فترات" +
             (if (data.hasOverlap) " · فترات متداخلة" else "")
 
         val peak = data.slots.filter { it.inDay }.maxByOrNull { it.bytes }
@@ -660,28 +748,163 @@ class MainActivity : AppCompatActivity() {
             else -> "مفيش استهلاك واي فاي اتسجل اليوم ده (صفر مؤكد من سجل النظام)."
         }
 
-        refreshHourPills(data, colors)
-        refreshHourDetail(data, colors)
-        renderDayApps(data)
+        // تبويبات التفاصيل: قائمة الفترات + الرسم الزمني (بدون أسماء تطبيقات)
+        styleTabButtons()
+        setDayTab(dayTab)
+        renderIntervals(data)
+        renderTimeline(data)
 
         val p = ThemeManager.current(this)
         applyGradientText(tvMonthYear, ThemeManager.accentGradient(p))
         applyGradientText(tvRingTotal, ThemeManager.accentGradient(p))
-        tvUsageStatus.text = ""
+        tvUsageStatus.text = if (data.hasData) "" else getString(R.string.usage_empty)
     }
 
-    /** اختيار فترة من الحلقة أو من الفقاعات: قوسها يسمن وتفاصيلها تظهر تحت، وتتمرر الشاشة لها. */
-    private fun selectHour(key: Int, data: UsageHistory.DayData) {
-        selectedHour = key
-        dayRing.selectedHour = key
-        val colors = slotColors(data)
-        refreshHourPills(data, colors)
-        refreshHourDetail(data, colors)
-        (usageSection as? android.widget.ScrollView)?.post {
-            val r = android.graphics.Rect()
-            hourDetailPanel.getDrawingRect(r)
-            (usageSection as android.widget.ScrollView).offsetDescendantRectToMyCoords(hourDetailPanel, r)
-            (usageSection as android.widget.ScrollView).smoothScrollTo(0, (r.top - dp(90)).coerceAtLeast(0))
+    /** قائمة فترات اليوم: كل فترة بمداها الفعلي وإجماليها بالميجابايت وحالتها، من غير أسماء تطبيقات. */
+    private fun renderIntervals(data: UsageHistory.DayData) {
+        val p = ThemeManager.current(this)
+        intervalsContainer.removeAllViews()
+
+        val inDay = data.slots.filter { it.inDay }
+        val crossing = data.slots.filter { it.recorded && it.crossesDay }
+
+        // سطر التغطية: المدى المسجل + الساعات اللي مفيش تسجيل (مش صفر مؤكد)
+        val rs = data.rangeStart
+        val re = data.rangeEnd
+        val coverage = StringBuilder()
+        if (rs != null && re != null) {
+            coverage.append("التغطية المسجلة ").append(UsageHistory.explicitRange(rs, re, data.dayStart))
+        }
+        if (data.gapHours > 0) {
+            if (coverage.isNotEmpty()) coverage.append(" · ")
+            coverage.append("فيه ${data.gapHours} ساعة بلا تسجيل (مش صفر مؤكد)")
+        }
+        if (coverage.isNotEmpty()) {
+            intervalsContainer.addView(TextView(this).apply {
+                text = coverage.toString()
+                textSize = 11.5f
+                setTextColor(p.textDim)
+                setPadding(0, 0, 0, dp(8))
+            })
+        }
+
+        for (slot in inDay) {
+            intervalsContainer.addView(makeIntervalRow(slot, data, crossing = false, p))
+        }
+
+        if (crossing.isNotEmpty()) {
+            intervalsContainer.addView(TextView(this).apply {
+                text = getString(R.string.usage_crossing_header)
+                textSize = 13f
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+                setTextColor(p.text)
+                setPadding(0, dp(10), 0, dp(2))
+            })
+            intervalsContainer.addView(TextView(this).apply {
+                text = "فترات بتعدي منتصف الليل: معروضة بمداها الكامل بتاريخيها ومش محسوبة في إجمالي أي يوم (مفيش تقسيم نسبي)."
+                textSize = 11f
+                setTextColor(p.textDim)
+                setPadding(0, 0, 0, dp(6))
+            })
+            for (slot in crossing) {
+                intervalsContainer.addView(makeIntervalRow(slot, data, crossing = true, p))
+            }
+        }
+
+        intervalsContainer.addView(TextView(this).apply {
+            text = getString(R.string.usage_intervals_hint)
+            textSize = 10.5f
+            setTextColor(p.textDim)
+            setPadding(0, dp(8), 0, 0)
+        })
+    }
+
+    /** صف فترة واحدة: المدى الفعلي + شريحة الحالة + الإجمالي. */
+    private fun makeIntervalRow(
+        slot: UsageHistory.Slot,
+        data: UsageHistory.DayData,
+        crossing: Boolean,
+        p: ThemeManager.Palette
+    ): View {
+        val wrap = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(7), 0, dp(7))
+        }
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        row.addView(TextView(this).apply {
+            text = if (crossing) UsageHistory.datedRange(slot.start, slot.end)
+            else UsageHistory.explicitRange(slot.start, slot.end, data.dayStart)
+            textSize = 13f
+            setTextColor(p.text)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        row.addView(TextView(this).apply {
+            text = when {
+                crossing -> getString(R.string.chip_crossing)
+                slot.ongoing -> getString(R.string.chip_ongoing)
+                else -> getString(R.string.chip_complete)
+            }
+            textSize = 10f
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setTextColor(if (slot.ongoing && !crossing) p.accent2 else p.textDim)
+            setPadding(dp(8), dp(2), dp(8), dp(2))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(10).toFloat()
+                setColor(Color.TRANSPARENT)
+                setStroke(dp(1), if (slot.ongoing && !crossing) p.accent2 else p.tick)
+            }
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { marginStart = dp(6) }
+        })
+        row.addView(TextView(this).apply {
+            text = formatBytes(slot.bytes)
+            textSize = 13f
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setTextColor(p.accent)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { marginStart = dp(8) }
+        })
+        wrap.addView(row)
+        if (slot.ongoing && !crossing) {
+            wrap.addView(TextView(this).apply {
+                text = "الفترة دي جارية: المدى المعروض هو مداها الكامل زي ما النظام سجله، والأرقام لحد آخر تحديث للنظام وممكن تزيد وتتأخر عن اللحظة الحالية."
+                textSize = 10.5f
+                setTextColor(p.accent2)
+                setPadding(0, dp(2), 0, 0)
+            })
+        }
+        if (slot.overlapsOthers) {
+            wrap.addView(TextView(this).apply {
+                text = "النظام سجّل فترات حدودها مختلفة وبتتداخل مع دي. كل فترة بمداها الحقيقي، ومفيش رقم اتحذف أو اتحوّل."
+                textSize = 10.5f
+                setTextColor(p.textDim)
+                setPadding(0, dp(2), 0, 0)
+            })
+        }
+        return wrap
+    }
+
+    /** الرسم الزمني: بلوكات الفترات الفعلية على محور ٢٤ ساعة. */
+    private fun renderTimeline(data: UsageHistory.DayData) {
+        val p = ThemeManager.current(this)
+        dayTimeline.setColors(p.track, p.accent, p.accent2, p.textDim)
+        dayTimeline.blocks = data.slots.filter { it.recorded }.map { s ->
+            val status = when {
+                s.crossesDay -> DayTimelineView.Status.CROSSING
+                s.ongoing -> DayTimelineView.Status.ONGOING
+                else -> DayTimelineView.Status.COMPLETE
+            }
+            DayTimelineView.Block(
+                ((s.start - data.dayStart) / 60_000L).toInt(),
+                ((s.end - data.dayStart) / 60_000L).toInt(),
+                status,
+                formatBytes(s.bytes)
+            )
         }
     }
 
@@ -696,224 +919,7 @@ class MainActivity : AppCompatActivity() {
         return Color.rgb(r, g, b)
     }
 
-    /** فقاعات الفترات متتابعة بترتيب الزمن من غير تخطي: اللي ملهاش تسجيل باهتة. */
-    private fun refreshHourPills(data: UsageHistory.DayData, colorByKey: Map<Int, Int>) {
-        val p = ThemeManager.current(this)
-        hourPills.removeAllViews()
-        hourPills.horizontalGap = dp(8)
-        hourPills.verticalGap = dp(8)
-        data.slots.forEachIndexed { k, slot ->
-            val recorded = slot.recorded
-            val selected = k == selectedHour
-            val color = colorByKey[k]
-            val pill = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(12), dp(7), dp(12), dp(7))
-                background = when {
-                    selected -> GradientDrawable(
-                        GradientDrawable.Orientation.TL_BR,
-                        intArrayOf(color ?: p.accent, p.accent2)
-                    ).apply { cornerRadius = dp(14).toFloat() }
-                    recorded -> GradientDrawable().apply {
-                        cornerRadius = dp(14).toFloat()
-                        setColor(p.dark)
-                        setStroke(dp(1), p.track)
-                    }
-                    else -> GradientDrawable().apply {
-                        cornerRadius = dp(14).toFloat()
-                        setColor(Color.TRANSPARENT)
-                        setStroke(dp(1), p.tick)
-                    }
-                }
-                setOnClickListener { selectHour(k, data) }
-            }
-            if (color != null && !selected) {
-                pill.addView(View(this).apply {
-                    background = GradientDrawable().apply {
-                        shape = GradientDrawable.OVAL
-                        setColor(color)
-                    }
-                    layoutParams = LinearLayout.LayoutParams(dp(7), dp(7)).apply { marginEnd = dp(5) }
-                })
-            }
-            pill.addView(TextView(this).apply {
-                text = if (slot.ongoing) slotLabel(slot) + " · جارية" else slotLabel(slot)
-                textSize = 12f
-                setTextColor(if (selected) Color.WHITE else if (recorded) p.text else p.textDim)
-            })
-            hourPills.addView(pill)
-        }
-    }
 
-    /** تفاصيل الفترة المختارة: مداها الفعلي، واستهلاك كل تطبيق فيها هي بس. */
-    private fun refreshHourDetail(data: UsageHistory.DayData, colorByKey: Map<Int, Int>) {
-        val p = ThemeManager.current(this)
-        hourDetailPanel.removeAllViews()
-        val key = selectedHour
-        if (key < 0 || key >= data.slots.size) return
-        val slot = data.slots[key]
-
-        val colorByUid = HashMap<Int, Int>()
-        data.apps.forEachIndexed { i, app -> colorByUid[app.uid] = appTimelineColor(i) }
-
-        val card = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = GradientStrokeDrawable(
-                p.dark, ThemeManager.cardStrokeGradient(p), dp(1).toFloat() + 0.5f, dp(16).toFloat()
-            )
-            setPadding(dp(14), dp(12), dp(14), dp(12))
-        }
-        val header = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        header.addView(TextView(this).apply {
-            text = if (slot.crossesDay) UsageHistory.datedRange(slot.start, slot.end)
-            else UsageHistory.explicitRange(slot.start, slot.end, data.dayStart)
-            textSize = 15f
-            setTypeface(typeface, android.graphics.Typeface.BOLD)
-            setTextColor(p.text)
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        })
-        header.addView(TextView(this).apply {
-            text = if (slot.recorded) formatBytes(slot.bytes) else "—"
-            textSize = 15f
-            setTypeface(typeface, android.graphics.Typeface.BOLD)
-            setTextColor(colorByKey[key] ?: p.accent)
-        })
-        card.addView(header)
-
-        fun note(text: String, color: Int, top: Int = 2) = card.addView(TextView(this).apply {
-            this.text = text
-            textSize = 11.5f
-            setTextColor(color)
-            setPadding(0, dp(top), 0, dp(2))
-        })
-
-        if (slot.ongoing) note("الفترة دي جارية. المدى المعروض هو مدى الفترة الكاملة، والأرقام مسجلة لحد آخر تحديث للنظام وممكن تزيد وتتأخر عن اللحظة الحالية.", p.accent2)
-
-        if (!slot.recorded) {
-            note(getString(R.string.usage_no_record_hour), p.textDim, 8)
-            hourDetailPanel.addView(card)
-            return
-        }
-        if (slot.crossesDay) {
-            note("الفترة دي بتعدي حد اليوم، فمعروضة بمداها الكامل ومش محسوبة في إجمالي اليوم ولا جدول التطبيقات. مفيش تقسيم نسبي.", p.accent2)
-        }
-        if (slot.overlapsOthers) {
-            note("النظام سجّل فترات حدودها مختلفة وبتتداخل مع دي. كل فترة بمداها الحقيقي، ومفيش رقم اتحذف أو اتحوّل.", p.accent2)
-        }
-        if (slot.end - slot.start > 3_600_000L) {
-            note("النظام سجّل الفترة دي كوحدة واحدة أطول من ساعة، فمعروضة بمداها الحقيقي مش مقسّمة.", p.textDim)
-        }
-        note("الأرقام تحت هي استهلاك كل تطبيق داخل المدى ده فقط.", p.textDim)
-
-        val apps = data.apps.filter { (slot.appBytes[it.uid] ?: 0L) > 0L }
-            .sortedByDescending { slot.appBytes[it.uid] ?: 0L }
-        val maxBytes = maxOf(apps.maxOfOrNull { slot.appBytes[it.uid] ?: 0L } ?: 0L, 1L)
-        if (apps.isNotEmpty()) {
-            card.addView(View(this).apply {
-                setBackgroundColor(p.track)
-                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1)
-                    .apply { topMargin = dp(6); bottomMargin = dp(6) }
-            })
-        }
-        for (app in apps) {
-            card.addView(makeTimelineAppRow(
-                app.label, app.icon, slot.appBytes[app.uid] ?: 0L,
-                colorByUid[app.uid] ?: p.accent, maxBytes, p
-            ))
-        }
-        hourDetailPanel.addView(card)
-    }
-
-    /** صف تطبيق داخل الفترة المختارة: أيقونة أو حرف ملون + اسم + عمود متدرج بنسبة حقيقية + الاستهلاك. */
-    private fun makeTimelineAppRow(
-        label: String,
-        icon: android.graphics.drawable.Drawable?,
-        bytes: Long,
-        color: Int,
-        maxBytes: Long,
-        p: ThemeManager.Palette
-    ): View {
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(7), 0, dp(7))
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-        }
-        if (icon != null) {
-            row.addView(ImageView(this).apply {
-                setImageDrawable(icon)
-                layoutParams = LinearLayout.LayoutParams(dp(22), dp(22))
-            })
-        } else {
-            row.addView(TextView(this).apply {
-                text = label.firstOrNull()?.toString() ?: "؟"
-                textSize = 11.5f
-                gravity = Gravity.CENTER
-                setTypeface(typeface, android.graphics.Typeface.BOLD)
-                setTextColor(Color.WHITE)
-                background = GradientDrawable().apply {
-                    cornerRadius = dp(7).toFloat()
-                    setColor(color)
-                }
-                layoutParams = LinearLayout.LayoutParams(dp(22), dp(22))
-            })
-        }
-        // عمودا الاسم والقيمة بعرض ثابت عشان كل الأعمدة تشترك في نفس المساحة وتتقارن صح
-        row.addView(TextView(this).apply {
-            text = label
-            textSize = 13f
-            setTextColor(p.text)
-            maxLines = 1
-            ellipsize = android.text.TextUtils.TruncateAt.END
-            layoutParams = LinearLayout.LayoutParams(dp(80), LinearLayout.LayoutParams.WRAP_CONTENT)
-                .apply { marginStart = dp(6) }
-        })
-        row.addView(MiniBarView(this).apply {
-            ratio = bytes.toFloat() / maxBytes.toFloat()
-            fillColor = color
-            gradientToColor = p.accent2
-            trackColor = p.track
-            layoutParams = LinearLayout.LayoutParams(
-                0, dp(8), 1f
-            ).apply { marginStart = dp(6) }
-        })
-        row.addView(TextView(this).apply {
-            text = formatBytes(bytes)
-            textSize = 12f
-            setTypeface(typeface, android.graphics.Typeface.BOLD)
-            setTextColor(p.accent)
-            layoutParams = LinearLayout.LayoutParams(dp(60), LinearLayout.LayoutParams.WRAP_CONTENT)
-                .apply { marginStart = dp(6) }
-        })
-        return row
-    }
-
-    /** تطبيقات اليوم: المدى من/إلى معروض صراحة، وكل رقم هو استهلاك التطبيق جوه المدى ده بس. */
-    private fun renderDayApps(data: UsageHistory.DayData) {
-        appRowsContainer.removeAllViews()
-        val rs = data.rangeStart
-        val re = data.rangeEnd
-        tvAppsHeader.text = if (rs != null && re != null)
-            "التغطية المسجلة " + UsageHistory.explicitRange(rs, re, data.dayStart)
-        else getString(R.string.usage_apps_header)
-        tvAppsSub.text = "كل رقم هو اللي التطبيق استهلكه في فترات النظام المسجلة جوه المدى ده فقط (مش بالضرورة اليوم كله)." +
-            (if (data.gapHours > 0) " فيه ${data.gapHours} ساعة من غير تسجيل، مش داخلة." else "") +
-            (if (data.hasOngoing) " آخر فترة جارية: محسوبة لحد آخر تحديث للنظام." else "") +
-            " الفترات اللي بتعدي حد اليوم مش محسوبة هنا."
-        val rows = data.appRows()
-        if (rows.isEmpty()) {
-            tvUsageStatus.text = getString(R.string.usage_empty)
-            return
-        }
-        rows.forEachIndexed { index, (app, bytes) ->
-            appRowsContainer.addView(makeAppRow(index + 1, app.label, app.icon, bytes))
-        }
-    }
 
     private fun renderWeek(data: UsageHistory.WeekData) {
         hourBlock.visibility = View.GONE
@@ -946,6 +952,10 @@ class MainActivity : AppCompatActivity() {
             else -> "مفيش استهلاك واي فاي اتسجل في الأسبوع ده (صفر مؤكد من سجل النظام)."
         }
 
+        tvDaysHint.text = getString(R.string.usage_days_hint) +
+            (if (data.crossDayBytes > 0L) " فيها ${formatBytes(data.crossDayBytes)} من فترات بتعدي منتصف الليل (مش تابعة ليوم بعينه)." else "") +
+            " الفترة الجارية (لو في) محسوبة لحد آخر تحديث للنظام."
+
         dayRowsContainer.removeAllViews()
         val p = ThemeManager.current(this)
         for (day in data.days) {
@@ -967,11 +977,10 @@ class MainActivity : AppCompatActivity() {
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
             })
-            // دوس على اليوم عشان تشوفه بالساعة
+            // دوس على اليوم عشان تشوفه بالفترات
             row.setOnClickListener {
                 selectedDayStart = day.dayStart
                 mode = Mode.DAY
-                selectedHour = -1
                 styleModeButtons()
                 buildSelectorChips()
                 cachedDay = null
@@ -979,59 +988,7 @@ class MainActivity : AppCompatActivity() {
             }
             dayRowsContainer.addView(row)
         }
-
-        appRowsContainer.removeAllViews()
-        tvAppsHeader.text = "نافذة الأسبوع " +
-            UsageHistory.explicitRange(data.weekStart, data.rangeEnd, -1L)
-        tvAppsSub.text = "كل رقم هو اللي التطبيق استهلكه في فترات النظام الكاملة جوه المدى ده فقط." +
-            (if (data.crossDayBytes > 0L) " فيها ${formatBytes(data.crossDayBytes)} من فترات بتعدي منتصف الليل (مش تابعة ليوم بعينه)." else "") +
-            " الفترة الجارية (لو في) محسوبة لحد آخر تحديث للنظام."
-        if (data.apps.isEmpty()) {
-            tvUsageStatus.text = getString(R.string.usage_empty)
-        } else {
-            tvUsageStatus.text = ""
-            data.apps.forEachIndexed { index, row ->
-                appRowsContainer.addView(makeAppRow(index + 1, row.app.label, row.app.icon, row.bytes))
-            }
-        }
-    }
-
-    private fun makeAppRow(rank: Int, label: String, icon: android.graphics.drawable.Drawable?, bytes: Long): View {
-        val palette = ThemeManager.current(this)
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(6), 0, dp(6))
-        }
-        row.addView(TextView(this).apply {
-            text = rank.toString()
-            textSize = 12f
-            setTextColor(palette.textDim)
-            gravity = Gravity.CENTER
-            layoutParams = LinearLayout.LayoutParams(dp(26), LinearLayout.LayoutParams.WRAP_CONTENT)
-        })
-        row.addView(ImageView(this).apply {
-            if (icon != null) setImageDrawable(icon)
-            layoutParams = LinearLayout.LayoutParams(dp(22), dp(22)).apply {
-                marginEnd = dp(6)
-            }
-        })
-        row.addView(TextView(this).apply {
-            text = label
-            textSize = 13f
-            setTextColor(palette.text)
-            maxLines = 1
-            ellipsize = android.text.TextUtils.TruncateAt.END
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        })
-        row.addView(TextView(this).apply {
-            text = formatBytes(bytes)
-            textSize = 12f
-            setTextColor(palette.accent)
-            gravity = Gravity.CENTER
-            layoutParams = LinearLayout.LayoutParams(dp(96), LinearLayout.LayoutParams.WRAP_CONTENT)
-        })
-        return row
+        tvUsageStatus.text = if (data.days.any { it.hasData }) "" else getString(R.string.usage_empty)
     }
 
     private fun dp(value: Int): Int =
@@ -1040,12 +997,11 @@ class MainActivity : AppCompatActivity() {
     private fun formatMbps(mbps: Float): String =
         String.format(Locale.US, "%.1f Mbps", mbps)
 
+    /** العرض بالميجابايت دائما في شاشات الاستهلاك (طلب صريح)، من غير تحويل لجيجا. */
     private fun formatBytes(bytes: Long): String {
         val kb = 1024.0
         val mb = kb * 1024
-        val gb = mb * 1024
         return when {
-            bytes >= gb -> String.format(Locale.US, "%.2f جيجا", bytes / gb)
             bytes >= mb -> String.format(Locale.US, "%.1f ميجا", bytes / mb)
             bytes >= kb -> String.format(Locale.US, "%.1f كيلو", bytes / kb)
             else -> "$bytes بايت"

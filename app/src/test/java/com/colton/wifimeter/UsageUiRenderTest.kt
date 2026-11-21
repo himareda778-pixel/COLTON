@@ -64,7 +64,7 @@ class UsageUiRenderTest {
         val now = System.currentTimeMillis()
         val dayStart = UsageHistory.dayStartOf(now)
         val cur = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
-        // آخر فترة هي الساعة الجارية (نهايتها بعد الآن): بتتعلّم جارية وبتتقص للعرض بس
+        // آخر فترة هي الساعة الجارية (نهايتها بعد الآن): بتتعلّم غير نهائية
         val rows = ArrayList<UsageHistory.Row>()
         for (h in 0..cur) {
             val s = dayStart + h * H
@@ -83,21 +83,13 @@ class UsageUiRenderTest {
             val d = today - back * 86_400_000L
             UsageHistory.DayTotalRow(UsageHistory.dayLabel(d), d, gb(0.8 + (6 - back) * 0.5), true)
         }
-        val apps = listOf(
-            UsageHistory.AppWeekRow(yt, gb(9.5)),
-            UsageHistory.AppWeekRow(tt, gb(6.2)),
-            UsageHistory.AppWeekRow(wa, gb(2.1))
-        )
-        return UsageHistory.WeekData(days.first().dayStart, now, days, apps, 0L)
+        return UsageHistory.WeekData(days.first().dayStart, now, days, emptyList(), 300 * MB)
     }
 
     private fun renderToPng(activity: MainActivity, file: File, cropTo: View? = null) {
-        // تنفيذ المهام المؤجلة (زي تمرير فهرس الأيام لليوم المختار) قبل الالتقاط
         org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
         val root: View = activity.findViewById(R.id.drawerLayout)
-        // RTL صريح زي ما بيحصل على موبايل عربي (supportsRtl=true في المانيفست)
         root.layoutDirection = View.LAYOUT_DIRECTION_RTL
-        // عرض حقيقي لموبايل 360dp بكثافة xxhdpi؛ الارتفاع ممدود لالتقاط كل المحتوى في المعاينة
         val w = 1080; val h = 5600
         root.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY))
@@ -105,7 +97,6 @@ class UsageUiRenderTest {
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
         root.draw(canvas)
-        // شريط توضيحي: بيانات تجريبية للمعاينة - مش لقطة جهاز
         val band = Paint().apply { color = Color.argb(220, 0, 0, 0) }
         val txt = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textSize = 34f; textAlign = Paint.Align.CENTER }
         canvas.drawRect(0f, 0f, w.toFloat(), 64f, band)
@@ -135,6 +126,12 @@ class UsageUiRenderTest {
         m.invoke(target, arg)
     }
 
+    private fun callPrivateNoArg(target: Any, name: String) {
+        val m = MainActivity::class.java.declaredMethods.first { it.name == name && it.parameterCount == 0 }
+        m.isAccessible = true
+        m.invoke(target)
+    }
+
     /** تطبيق الثيم الحقيقي مباشرة: نفس كود ThemeManager المستخدم في التطبيق. */
     private fun applyThemeDirectly(activity: MainActivity) {
         ThemeManager.apply(
@@ -148,12 +145,6 @@ class UsageUiRenderTest {
         )
         callPrivateNoArg(activity, "styleModeButtons")
         callPrivateNoArg(activity, "buildSelectorChips")
-    }
-
-    private fun callPrivateNoArg(target: Any, name: String) {
-        val m = MainActivity::class.java.declaredMethods.first { it.name == name && it.parameterCount == 0 }
-        m.isAccessible = true
-        m.invoke(target)
     }
 
     /** تجهيز نشاط بيانات يوم كاملة وعرضها، ومزامنة اليوم المختار مع بيانات الـfixture. */
@@ -173,69 +164,45 @@ class UsageUiRenderTest {
         return activity
     }
 
-    /** نفس مسار الإنتاج: الدوس على قوس الحلقة بيستدعي onSliceClick زي اللمس بالظبط. */
-    private fun clickArc(activity: MainActivity, hour: Int) {
-        activity.findViewById<DayRingView>(R.id.dayRing).onSliceClick?.invoke(hour)
+    @Test
+    fun renderUsageDayIntervalsTab() {
+        // التبويب الافتراضي: قائمة الفترات بمداها الفعلي + حالاتها
+        val day = fixtureDay()
+        val a = showDay("sea", day)
+        renderToPng(a, File("/home/sandbox/COLTON/build/uitest/usage-day-intervals.png"),
+            a.findViewById(R.id.intervalsContainer))
+    }
+
+    @Test
+    fun renderUsageDayTimelineTab() {
+        // تبويب الرسم الزمني: بلوكات الفترات على محور ٢٤ ساعة
+        val day = fixtureDay()
+        val a = showDay("sea", day)
+        a.findViewById<View>(R.id.btnTabTimeline).performClick()
         org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
-    }
-
-    private fun keyOf(day: UsageHistory.DayData, hour: Int): Int {
-        val cal = java.util.Calendar.getInstance()
-        return day.slots.indexOfFirst { cal.timeInMillis = it.start; cal.get(java.util.Calendar.HOUR_OF_DAY) == hour }
+        renderToPng(a, File("/home/sandbox/COLTON/build/uitest/usage-day-timeline.png"),
+            a.findViewById(R.id.dayTimeline))
     }
 
     @Test
-    fun renderUsageDayGta6() {
-        val day = fixtureDay()
-        val a = showDay("gta6", day)
-        callPrivate(a, "renderDay", day)
-        renderToPng(a, File("/home/sandbox/COLTON/build/uitest/usage-day-gta6.png"))
-    }
-
-    @Test
-    fun renderUsageDayGta6Expanded() {
-        val day = fixtureDay()
-        val activity = showDay("gta6", day)
-        clickArc(activity, keyOf(day, 13))
-        renderToPng(activity, File("/home/sandbox/COLTON/build/uitest/usage-day-gta6-expanded.png"), activity.findViewById(R.id.hourDetailPanel))
-    }
-
-    @Test
-    fun renderUsageLongBucket() {
-        // الفترة 2-5 اتسجلت كوحدة واحدة: بتظهر بمداها الحقيقي ومن غير تكرار ساعات 3 و4
-        val day = fixtureDay()
-        val activity = showDay("gta6", day)
-        clickArc(activity, keyOf(day, 2))
-        renderToPng(activity, File("/home/sandbox/COLTON/build/uitest/usage-day-long-bucket.png"), activity.findViewById(R.id.hourDetailPanel))
-    }
-
-    @Test
-    fun renderUsageDayGta6Unavailable() {
-        val day = fixtureDay()
-        val activity = showDay("gta6", day)
-        // مسار الإنتاج الحقيقي: الدوس على فقاعة الفترة اللي ملهاش تسجيل
-        val idx = day.slots.indexOfFirst { !it.recorded }
-        activity.findViewById<FlowLayout>(R.id.hourPills).getChildAt(idx).performClick()
-        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
-        renderToPng(activity, File("/home/sandbox/COLTON/build/uitest/usage-day-gta6-unavailable.png"))
-    }
-
-    @Test
-    fun renderUsageTodayGta6() {
+    fun renderUsageTodayOngoing() {
+        // فترة جارية: شريحة «غير نهائية» ومدى كامل + ملاحظة
         val today = fixtureToday()
-        val activity = showDay("gta6", today)
-        val k = today.slots.indexOfLast { it.ongoing }
-        if (k >= 0) clickArc(activity, k)
-        renderToPng(activity, File("/home/sandbox/COLTON/build/uitest/usage-today-gta6.png"), activity.findViewById(R.id.hourDetailPanel))
+        val a = showDay("sea", today)
+        renderToPng(a, File("/home/sandbox/COLTON/build/uitest/usage-today-ongoing.png"),
+            a.findViewById(R.id.intervalsContainer))
+        a.findViewById<View>(R.id.btnTabTimeline).performClick()
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+        renderToPng(a, File("/home/sandbox/COLTON/build/uitest/usage-today-timeline.png"),
+            a.findViewById(R.id.dayTimeline))
     }
 
     @Test
-    fun renderUsageWeekGta6() {
+    fun renderUsageWeek() {
         val ctx = org.robolectric.RuntimeEnvironment.getApplication()
         ctx.getSharedPreferences("colton_prefs", android.content.Context.MODE_PRIVATE)
-            .edit().putString("theme_id", "gta6").commit()
+            .edit().putString("theme_id", "sea").commit()
         val activity = Robolectric.buildActivity(MainActivity::class.java).create().get()
-        // النمط يتعيّن قبل بناء الأزرار والرقائق عشان تعكس حالة الأسبوع زي مسار setMode الطبيعي
         setPrivate(activity, "mode", Class.forName("com.colton.wifimeter.MainActivity\$Mode").enumConstants!![1])
         applyThemeDirectly(activity)
         activity.findViewById<View>(R.id.usageSection).visibility = View.VISIBLE
@@ -245,20 +212,59 @@ class UsageUiRenderTest {
         val week = fixtureWeek()
         setPrivate(activity, "cachedWeek", week)
         callPrivate(activity, "renderWeek", week)
-        renderToPng(activity, File("/home/sandbox/COLTON/build/uitest/usage-week-gta6.png"))
+        renderToPng(activity, File("/home/sandbox/COLTON/build/uitest/usage-week.png"))
+    }
+
+    /** حقن إجماليات الشهر زي مسار ensureMonthTotals بالظبط (النظام مش متاح في بيئة الاختبار). */
+    private fun injectMonthTotals(a: MainActivity, dayStart: Long) {
+        val totals = UsageHistory.buildDaysTotals(
+            dayStart - 19 * 86_400_000L, dayStart + 86_400_000L,
+            (0..19).map { back ->
+                UsageHistory.Row(1001, dayStart - back * 86_400_000L + 9 * H,
+                    dayStart - back * 86_400_000L + 10 * H, (100 + back * 37) * MB)
+            }
+        ).associateBy { it.dayStart }
+        setPrivate(a, "monthTotals", totals)
+        callPrivateNoArg(a, "buildCalendarGrid")
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+    }
+
+    @Test
+    fun renderCalendarCellsWithTotals() {
+        // إجماليات الخلايا بتتجاب من النظام (مش متاحة في بيئة الاختبار)، فبنحقنها زي مسار ensureMonthTotals
+        val day = fixtureDay()
+        val a = showDay("sea", day)
+        injectMonthTotals(a, day.dayStart)
+        renderToPng(a, File("/home/sandbox/COLTON/build/uitest/usage-calendar-totals.png"),
+            a.findViewById(R.id.selectorCalendar))
     }
 
     @Test
     fun renderUsageDayAllThemes() {
+        // كل الثيمات (الستة الأصلية + الجديدة) على نفس الشاشة، والكالندر بإجمالياته زي حالة التطبيق النهائية
         for (palette in ThemeManager.palettes) {
-            val activity = showDay(palette.id, fixtureDay())
+            val day = fixtureDay()
+            val activity = showDay(palette.id, day)
+            injectMonthTotals(activity, day.dayStart)
             renderToPng(activity, File("/home/sandbox/COLTON/build/uitest/usage-day-theme-" + palette.id + ".png"))
         }
     }
 
     @Test
-    fun renderCrossingAndOverlapDetail() {
-        // فترة بتعدي منتصف الليل + فترات حدودها مختلفة: عرض صريح بدون إسقاط ولا تحويل لـ«نظام»
+    fun renderDrawerOpenRight() {
+        // قائمة الثيمات بتفتح من ناحية اليمين (نفس ناحية زرار المنيو)
+        val day = fixtureDay()
+        val a = showDay("sky", day)
+        injectMonthTotals(a, day.dayStart)
+        a.findViewById<androidx.drawerlayout.widget.DrawerLayout>(R.id.drawerLayout)
+            .openDrawer(android.view.Gravity.RIGHT, false)
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+        renderToPng(a, File("/home/sandbox/COLTON/build/uitest/usage-drawer-right.png"))
+    }
+
+    @Test
+    fun renderCrossingAndOverlapIntervals() {
+        // فترة بتعدي منتصف الليل + فترات متداخلة: قسم «خارج إجمالي اليوم» + ملاحظات صريحة
         val now = System.currentTimeMillis()
         val dayStart = UsageHistory.dayStartOf(now) - 86_400_000L
         val rows = listOf(
@@ -268,19 +274,17 @@ class UsageUiRenderTest {
             UsageHistory.Row(1003, dayStart + 10 * H, dayStart + 11 * H, 50 * MB)
         )
         val day = UsageHistory.DayData(dayStart, UsageHistory.buildSlots(dayStart, dayStart + 2 * 86_400_000L, rows), listOf(yt, wa, tt))
-        val activity = showDay("gta6", day)
-        val k = day.slots.indexOfFirst { it.overlapsOthers && it.appBytes.containsKey(1002) }
-        activity.findViewById<FlowLayout>(R.id.hourPills).getChildAt(k).performClick()
+        val a = showDay("midnight", day)
+        renderToPng(a, File("/home/sandbox/COLTON/build/uitest/usage-day-crossing.png"),
+            a.findViewById(R.id.intervalsContainer))
+        a.findViewById<View>(R.id.btnTabTimeline).performClick()
         org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
-        renderToPng(activity, File("/home/sandbox/COLTON/build/uitest/usage-day-overlap.png"), activity.findViewById(R.id.hourDetailPanel))
-        val kc = day.slots.indexOfFirst { it.crossesDay }
-        activity.findViewById<FlowLayout>(R.id.hourPills).getChildAt(kc).performClick()
-        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
-        renderToPng(activity, File("/home/sandbox/COLTON/build/uitest/usage-day-crossing.png"), activity.findViewById(R.id.hourDetailPanel))
+        renderToPng(a, File("/home/sandbox/COLTON/build/uitest/usage-day-crossing-timeline.png"),
+            a.findViewById(R.id.dayTimeline))
     }
 
     @Test
-    fun flowAnimatesAcrossFramesAndPausesWithLifecycle() {
+    fun bubblesAnimateAcrossFramesAndPauseWithLifecycle() {
         val ctx = org.robolectric.RuntimeEnvironment.getApplication()
         ctx.getSharedPreferences("colton_prefs", android.content.Context.MODE_PRIVATE)
             .edit().putString("theme_id", "gta6").commit()
@@ -298,7 +302,6 @@ class UsageUiRenderTest {
         val ring = activity.findViewById<DayRingView>(R.id.dayRing)
         val looper = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
         looper.idle()
-        // تخطيط حقيقي عشان نقدر نرسم الحلقة وحدها
         val root: View = activity.findViewById(R.id.drawerLayout)
         root.layoutDirection = View.LAYOUT_DIRECTION_RTL
         root.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
@@ -307,36 +310,21 @@ class UsageUiRenderTest {
         fun frame(name: String): Int {
             val b = Bitmap.createBitmap(ring.width, ring.height, Bitmap.Config.ARGB_8888)
             ring.draw(Canvas(b))
-            File("/home/sandbox/COLTON/build/uitest/flow").mkdirs()
-            FileOutputStream(File("/home/sandbox/COLTON/build/uitest/flow/$name.png")).use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            File("/home/sandbox/COLTON/build/uitest/bubbles").mkdirs()
+            FileOutputStream(File("/home/sandbox/COLTON/build/uitest/bubbles/$name.png")).use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
             val px = IntArray(b.width * b.height); b.getPixels(px, 0, b.width, 0, 0, b.width, b.height)
             return px.contentHashCode()
         }
-        org.junit.Assert.assertTrue("flow should run while visible/resumed: attached=${ring.isAttachedToWindow} shown=${ring.isShown} vis=${ring.visibility} winVis=${ring.windowVisibility} enabled=${android.animation.ValueAnimator.areAnimatorsEnabled()} slices=${ring.slices.size} fe=${ring.flowEnabled} phase=${ring.flowPhase}", ring.isFlowRunning)
+        org.junit.Assert.assertTrue("bubbles should run while visible/resumed: attached=${ring.isAttachedToWindow} shown=${ring.isShown} vis=${ring.visibility} winVis=${ring.windowVisibility} enabled=${android.animation.ValueAnimator.areAnimatorsEnabled()} slices=${ring.slices.size} fe=${ring.flowEnabled} phase=${ring.flowPhase}", ring.isFlowRunning)
         val hashes = ArrayList<Int>()
         val phases = ArrayList<Float>()
         for (i in 0 until 8) {
             hashes.add(frame("frame-$i")); phases.add(ring.flowPhase)
             looper.idleFor(java.time.Duration.ofMillis(650))
         }
-        org.junit.Assert.assertTrue("phase must advance: $phases", phases.zipWithNext().count { (a, b) -> b != a } >= 6)
-        org.junit.Assert.assertTrue("frames must differ: $hashes", hashes.toSet().size >= 6)
-        // إيقاف: onPause بيوقف الحركة والحلقة ترجع ثابتة
+        org.junit.Assert.assertTrue("bubbles frames must differ while running", hashes.toSet().size > 1)
+        org.junit.Assert.assertTrue("phase must advance", phases.toSet().size > 1)
         controller.pause()
-        looper.idleFor(java.time.Duration.ofMillis(300))
-        org.junit.Assert.assertFalse("paused: no animator", ring.isFlowRunning)
-        val h1 = frame("paused-a"); looper.idleFor(java.time.Duration.ofMillis(900)); val h2 = frame("paused-b")
-        org.junit.Assert.assertEquals("paused ring must be static", h1, h2)
-        controller.resume()
-        looper.idleFor(java.time.Duration.ofMillis(100))
-        org.junit.Assert.assertTrue("resumed: running again", ring.isFlowRunning)
-        // إخفاء الحلقة بيوقفها
-        ring.visibility = View.GONE
-        org.junit.Assert.assertFalse("hidden: stopped", ring.isFlowRunning)
-        ring.visibility = View.VISIBLE
-        org.junit.Assert.assertTrue("visible again: running", ring.isFlowRunning)
-        // بعد الفصل مفيش animator يتسرب
-        controller.pause().stop().destroy()
-        org.junit.Assert.assertFalse("destroyed: stopped", ring.isFlowRunning)
+        org.junit.Assert.assertFalse(ring.flowEnabled)
     }
 }

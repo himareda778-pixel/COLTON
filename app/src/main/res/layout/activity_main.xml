@@ -484,18 +484,37 @@
                                     android:layout_marginBottom="10dp"
                                     android:background="@color/sea_track" />
 
-                                <!-- نمط اليوم: فترات متتابعة تحت الحلقة + تفاصيل الفترة المختارة -->
+                                <!-- نمط اليوم: تبويبات التفاصيل - قائمة الفترات / الرسم الزمني -->
                                 <LinearLayout
                                     android:id="@+id/hourBlock"
                                     android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
                                     android:orientation="vertical">
 
-                                    <com.colton.wifimeter.FlowLayout
-                                        android:id="@+id/hourPills"
+                                    <LinearLayout
                                         android:layout_width="match_parent"
                                         android:layout_height="wrap_content"
-                                        android:layout_marginTop="2dp" />
+                                        android:orientation="horizontal"
+                                        android:layout_marginTop="2dp">
+
+                                        <androidx.appcompat.widget.AppCompatButton
+                                            android:id="@+id/btnTabIntervals"
+                                            android:layout_width="0dp"
+                                            android:layout_height="40dp"
+                                            android:layout_weight="1"
+                                            android:layout_marginEnd="6dp"
+                                            android:text="@string/tab_intervals"
+                                            android:textSize="13sp" />
+
+                                        <androidx.appcompat.widget.AppCompatButton
+                                            android:id="@+id/btnTabTimeline"
+                                            android:layout_width="0dp"
+                                            android:layout_height="40dp"
+                                            android:layout_weight="1"
+                                            android:layout_marginStart="6dp"
+                                            android:text="@string/tab_timeline"
+                                            android:textSize="13sp" />
+                                    </LinearLayout>
 
                                     <TextView
                                         android:layout_width="match_parent"
@@ -506,11 +525,28 @@
                                         android:textSize="11sp" />
 
                                     <LinearLayout
-                                        android:id="@+id/hourDetailPanel"
+                                        android:id="@+id/intervalsContainer"
                                         android:layout_width="match_parent"
                                         android:layout_height="wrap_content"
                                         android:layout_marginTop="10dp"
                                         android:orientation="vertical" />
+
+                                    <TextView
+                                        android:id="@+id/tvTimelineHint"
+                                        android:layout_width="match_parent"
+                                        android:layout_height="wrap_content"
+                                        android:layout_marginTop="10dp"
+                                        android:text="@string/usage_timeline_hint"
+                                        android:textColor="@color/sea_text_dim"
+                                        android:textSize="11sp"
+                                        android:visibility="gone" />
+
+                                    <com.colton.wifimeter.DayTimelineView
+                                        android:id="@+id/dayTimeline"
+                                        android:layout_width="match_parent"
+                                        android:layout_height="460dp"
+                                        android:layout_marginTop="8dp"
+                                        android:visibility="gone" />
                                 </LinearLayout>
 
                                 <!-- تفصيل الأيام (نمط الأسبوع) -->
@@ -537,6 +573,7 @@
                                         android:layout_marginTop="8dp" />
 
                                     <TextView
+                                        android:id="@+id/tvDaysHint"
                                         android:layout_width="match_parent"
                                         android:layout_height="wrap_content"
                                         android:layout_marginTop="8dp"
@@ -551,76 +588,6 @@
                                     android:layout_marginTop="10dp"
                                     android:layout_marginBottom="10dp"
                                     android:background="@color/sea_track" />
-
-                                <!-- إجمالي التطبيقات في نفس الفترة -->
-                                <LinearLayout
-                                    android:id="@+id/appBlock"
-                                    android:layout_width="match_parent"
-                                    android:layout_height="wrap_content"
-                                    android:orientation="vertical">
-
-                                    <TextView
-                                        android:id="@+id/tvAppsHeader"
-                                        android:layout_width="wrap_content"
-                                        android:layout_height="wrap_content"
-                                        android:text="@string/usage_apps_header"
-                                        android:textColor="@color/sea_text"
-                                        android:textSize="15sp"
-                                        android:textStyle="bold" />
-
-                                    <TextView
-                                        android:id="@+id/tvAppsSub"
-                                        android:layout_width="wrap_content"
-                                        android:layout_height="wrap_content"
-                                        android:layout_marginTop="2dp"
-                                        android:textColor="@color/sea_text_dim"
-                                        android:textSize="11.5sp" />
-
-                                    <LinearLayout
-                                        android:layout_width="match_parent"
-                                        android:layout_height="wrap_content"
-                                        android:orientation="horizontal"
-                                        android:layout_marginTop="10dp">
-
-                                        <TextView
-                                            android:layout_width="26dp"
-                                            android:layout_height="wrap_content"
-                                            android:text="#"
-                                            android:textColor="@color/sea_text_dim"
-                                            android:textSize="11sp"
-                                            android:gravity="center" />
-
-                                        <TextView
-                                            android:layout_width="0dp"
-                                            android:layout_weight="1"
-                                            android:layout_height="wrap_content"
-                                            android:text="@string/usage_col_app"
-                                            android:textColor="@color/sea_text_dim"
-                                            android:textSize="11sp" />
-
-                                        <TextView
-                                            android:layout_width="96dp"
-                                            android:layout_height="wrap_content"
-                                            android:text="@string/usage_col_bytes"
-                                            android:textColor="@color/sea_text_dim"
-                                            android:textSize="11sp"
-                                            android:gravity="center" />
-
-</LinearLayout>
-
-                                    <View
-                                        android:layout_width="match_parent"
-                                        android:layout_height="1dp"
-                                        android:layout_marginTop="6dp"
-                                        android:layout_marginBottom="6dp"
-                                        android:background="@color/sea_track" />
-
-                                    <LinearLayout
-                                        android:id="@+id/appRowsContainer"
-                                        android:layout_width="match_parent"
-                                        android:layout_height="wrap_content"
-                                        android:orientation="vertical" />
-                                </LinearLayout>
 
                                 <TextView
                                     android:id="@+id/tvUsageStatus"
@@ -675,7 +642,7 @@
         android:id="@+id/drawerPanel"
         android:layout_width="300dp"
         android:layout_height="match_parent"
-        android:layout_gravity="left"
+        android:layout_gravity="right"
         android:orientation="vertical"
         android:background="@color/sea_dark"
         android:padding="20dp">
@@ -702,12 +669,18 @@
             android:textColor="@color/sea_text_dim"
             android:textSize="12sp" />
 
-        <LinearLayout
-            android:id="@+id/themeChipsContainer"
+        <ScrollView
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:layout_marginTop="6dp" />
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:layout_marginTop="6dp">
+
+            <LinearLayout
+                android:id="@+id/themeChipsContainer"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+        </ScrollView>
 
         <View
             android:layout_width="match_parent"

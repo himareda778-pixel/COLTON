@@ -1,26 +1,10 @@
 package com.colton.wifimeter
 
-import android.app.usage.NetworkStats
-import android.app.usage.NetworkStatsManager
-import android.content.Context
-import android.content.Intent
-import android.content.pm.PackageManager
 import android.graphics.drawable.Drawable
-import android.net.ConnectivityManager
 import java.util.Calendar
 
-/**
- * محرك قراءة استهلاك الواي فاي من سجلات النظام نفسها (NetworkStatsManager).
- *
- * بصدق وبدون تخمين:
- * - النظام بيسجل الاستهلاك في مجموعات زمنية (Buckets) دقتها في حدود الساعة.
- *   فالتقسيم «بالساعة» هنا حقيقي من سجل النظام، مش تقدير.
- * - يوم أو ساعة النظام مش محتفظ بيها (أقدم من مدة الاحتفاظ) بترجع صفر -
- *   وبنعرضها صفر، منملّاش الفراغ بأرقام متخيلة.
- * - إجمالي الساعة من queryDetails (كل العمليات)، وتفصيل التطبيقات من
- *   queryDetailsForUid للتطبيقات اللي ليها أيقونة. الفرق بينهم بنعرضه
- *   بصراحة كصف «النظام وخدماته».
- */
+/** Android Wi-Fi bucket helpers. Missing coverage is unknown, not a measured zero.
+ * A bucket's entire byte count always retains its original start and end. */
 object UsageHistory {
 
     const val HOURS_IN_DAY = 24
@@ -37,7 +21,8 @@ object UsageHistory {
     data class Row(
         val uid: Int, val start: Long, val end: Long, val bytes: Long,
         val tag: Int = 0,            // TAG_NONE = 0
-        val isAll: Boolean = true    // الحالة/الميتر/الرومنج كلها «ALL» (صف مجمّع مش جزء من تفصيل)
+        val isAll: Boolean = true,
+        val dimension: String? = null // State/metered/roaming identity when provided by Android
     )
 
     /**
@@ -45,9 +30,17 @@ object UsageHistory {
      * بنستخدم المجمّع بس. الحالة العادية (صف واحد لكل UID/مدى، ALL) بتعدّي زي ما هي.
      */
     fun sanitize(rows: List<Row>): List<Row> {
-        val untagged = rows.filter { it.tag == 0 }
-        val keysWithAll = untagged.filter { it.isAll }.map { Triple(it.uid, it.start, it.end) }.toHashSet()
-        return untagged.filter { it.isAll || Triple(it.uid, it.start, it.end) !in keysWithAll }
+        val untagged = rows.filter { it.tag == 0 && it.end > it.start && it.bytes >= 0 }
+        return untagged.groupBy { Triple(it.uid, it.start, it.end) }.flatMap { (_, group) ->
+            val all = group.filter { it.isAll }
+            if (all.isNotEmpty()) listOf(all.maxBy { it.bytes })
+            else {
+                // Real buckets carry dimension IDs. Retain disjoint dimensions once.
+                val known = group.filter { it.dimension != null }.groupBy { it.dimension }
+                    .values.map { it.maxBy { row -> row.bytes } }
+                known + group.filter { it.dimension == null }
+            }
+        }
     }
 
     /**
@@ -254,176 +247,41 @@ object UsageHistory {
     fun explicitRange(start: Long, end: Long, refDayStart: Long): String =
         "من ${stampLabel(start, refDayStart)} لـ ${stampLabel(end, refDayStart)}"
 
-    private fun launcherApps(context: Context): List<AppInfo> {
-        val pm = context.packageManager
-        val launchIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        val resolved = pm.queryIntentActivities(launchIntent, 0)
-        val seen = HashSet<String>()
-        val apps = ArrayList<AppInfo>()
-        for (ri in resolved) {
-            val pkg = ri.activityInfo.packageName
-            if (!seen.add(pkg)) continue
-            try {
-                val info = pm.getApplicationInfo(pkg, 0)
-                val label = pm.getApplicationLabel(info).toString()
-                val icon = try { pm.getApplicationIcon(pkg) } catch (e: Exception) { null }
-                apps.add(AppInfo(label, pkg, icon, info.uid))
-            } catch (e: PackageManager.NameNotFoundException) { /* اتمسح */ }
-        }
-        return apps
-    }
-
-    private const val UID_REMOVED = -4
-    private const val UID_TETHERING = -5
-
-    /**
-     * اسم أي UID ظهر في سجل النظام: تطبيق إطلاق، أو أي حزمة بالـUID ده، أو اسم خاص.
-     * مفيش تسمية «نظام وخدماته» مؤكدة: اللي ملوش حزمة معروفة بيتسمى «غير معروف».
-     */
-    fun resolveUids(context: Context, uids: Collection<Int>): List<AppInfo> {
-        val pm = context.packageManager
-        val launcher = HashMap<Int, MutableList<AppInfo>>()
-        for (a in launcherApps(context)) launcher.getOrPut(a.uid) { ArrayList() }.add(a)
-        return uids.map { uid ->
-            val l = launcher[uid]
-            when {
-                l != null && l.size == 1 -> l[0]
-                l != null -> l[0].copy(label = l[0].label + " +" + (l.size - 1))
-                uid == UID_REMOVED -> AppInfo("تطبيقات اتمسحت", "removed", null, uid)
-                uid == UID_TETHERING -> AppInfo("مشاركة النت (هوت سبوت)", "tethering", null, uid)
-                else -> {
-                    val pkgs = try { pm.getPackagesForUid(uid) } catch (e: Exception) { null }
-                    if (pkgs != null && pkgs.isNotEmpty()) {
-                        val first = pkgs[0]
-                        val label = try { pm.getApplicationLabel(pm.getApplicationInfo(first, 0)).toString() }
-                        catch (e: Exception) { first }
-                        val icon = try { pm.getApplicationIcon(first) } catch (e: Exception) { null }
-                        AppInfo(if (pkgs.size > 1) label + " +" + (pkgs.size - 1) else label, first, icon, uid)
-                    } else AppInfo("غير معروف (UID $uid)", "uid$uid", null, uid)
-                }
-            }
-        }
-    }
-
     /** يبني خانات اليوم من صفوف النظام. دالة نقية قابلة للاختبار. */
     fun buildSlots(dayStart: Long, now: Long, rows: List<Row>): List<Slot> {
-        val dayEnd = dayStart + DAY_MILLIS
+        val dayEnd = UsageStore.addDays(dayStart, 1)
         val limit = minOf(dayEnd, now)
+        if (limit <= dayStart) return emptyList()
         val byRange = java.util.TreeMap<Pair<Long, Long>, HashMap<Int, Long>>(
-            compareBy({ it.first }, { it.second })
-        )
+            compareBy({ it.first }, { it.second }))
         for (r in rows) {
-            if (r.end <= dayStart || r.start >= limit || r.bytes <= 0L) continue
+            if (r.end <= dayStart || r.start >= limit || r.bytes < 0L || r.end <= r.start) continue
             val m = byRange.getOrPut(r.start to r.end) { HashMap() }
             m[r.uid] = (m[r.uid] ?: 0L) + r.bytes
         }
         val ranges = byRange.keys.toList()
-        fun overlaps(k: Pair<Long, Long>) =
-            ranges.any { it != k && it.first < k.second && it.second > k.first }
-        fun build(k: Pair<Long, Long>) = Slot(
-            k.first, k.second, true, byRange[k]!!, minOf(k.second, now), k.second > now,
+        val out = ranges.map { k -> Slot(k.first, k.second, true, byRange[k]!!,
+            minOf(k.second, now), k.second > now,
             crossesDay = k.first < dayStart || k.second > dayEnd,
-            overlapsOthers = overlaps(k)
-        )
-        val emitted = HashSet<Pair<Long, Long>>()
-        val out = ArrayList<Slot>()
+            overlapsOthers = ranges.any { it != k && it.first < k.second && it.second > k.first })
+        }.toMutableList()
+        // Add every uncovered section, including partial hours. Never fabricate zeroes.
         val cal = Calendar.getInstance().apply { timeInMillis = dayStart }
         while (cal.timeInMillis < limit) {
             val hs = cal.timeInMillis
             cal.add(Calendar.HOUR_OF_DAY, 1)
             val he = cal.timeInMillis
-            val covering = ranges.filter { it.first < he && it.second > hs }
-            if (covering.isEmpty()) {
-                out.add(Slot(hs, he, false, emptyMap(), minOf(he, now), he > now))
-                continue
+            var cursor = hs
+            for (k in ranges.filter { it.first < he && it.second > hs }.sortedBy { it.first }) {
+                val start = maxOf(k.first, hs)
+                if (start > cursor) out.add(Slot(cursor, start, false, emptyMap(),
+                    minOf(start, now), start > now))
+                cursor = maxOf(cursor, minOf(k.second, he))
             }
-            for (k in covering) if (emitted.add(k)) out.add(build(k))
+            if (cursor < minOf(he, limit)) out.add(Slot(cursor, he, false, emptyMap(),
+                minOf(he, now), he > now))
         }
-        return out
-    }
-
-    @Suppress("DEPRECATION")
-    private fun readRows(nsm: NetworkStatsManager, from: Long, to: Long): List<Row> {
-        val list = ArrayList<Row>()
-        val bucket = NetworkStats.Bucket()
-        val stats = nsm.queryDetails(ConnectivityManager.TYPE_WIFI, null, from, to)
-        try {
-            while (stats.hasNextBucket()) {
-                stats.getNextBucket(bucket)
-                val all = bucket.state == NetworkStats.Bucket.STATE_ALL &&
-                    bucket.metered == NetworkStats.Bucket.METERED_ALL &&
-                    bucket.roaming == NetworkStats.Bucket.ROAMING_ALL
-                list.add(Row(bucket.uid, bucket.startTimeStamp, bucket.endTimeStamp,
-                    bucket.rxBytes + bucket.txBytes, bucket.tag, all))
-            }
-        } finally { stats.close() }
-        return list
-    }
-
-    /**
-     * Android بيرجّع بس الفترات اللي بتقع كاملة جوه نافذة الاستعلام (من غير تقسيم نسبي).
-     * عشان كده بنستعلم بنافذة أوسع من اليوم بيوم على كل جنب، ونصنّف بأنفسنا: فترة كاملة جوه اليوم، أو بتعدي الحد.
-     * صفوف كل الـUIDs بتيجي من نفس الاستعلام فمفيش حاجة بتتسقط بسبب اختلاف حدود.
-     * لازم يتنادى من خيط خلفية. بيرمي SecurityException لو صلاحية الاستخدام مش متفعّلة.
-     */
-    fun loadDay(context: Context, dayStart: Long): DayData {
-        val now = System.currentTimeMillis()
-        val nsm = context.getSystemService(Context.NETWORK_STATS_SERVICE) as NetworkStatsManager
-        var rows: List<Row> = emptyList()
-        try {
-            rows = readRows(nsm, dayStart - DAY_MILLIS, dayStart + 2 * DAY_MILLIS)
-        } catch (e: SecurityException) { throw e } catch (e: Exception) { /* غير متاحة، مش صفر */ }
-        val slots = buildSlots(dayStart, now, sanitize(rows))
-        val uids = slots.flatMap { it.appBytes.keys }.toSortedSet()
-        return DayData(dayStart, slots, resolveUids(context, uids))
-    }
-
-    /** أسبوع: كل يوم وكل تطبيق من نفس الصفوف، فمجموع الأيام + عابر الحدود = مجموع التطبيقات بالظبط. */
-    fun loadWeek(context: Context, weekStart: Long, weekEndExclusive: Long): WeekData {
-        val now = System.currentTimeMillis()
-        val nsm = context.getSystemService(Context.NETWORK_STATS_SERVICE) as NetworkStatsManager
-        var rows: List<Row> = emptyList()
-        try {
-            rows = readRows(nsm, weekStart - DAY_MILLIS, weekEndExclusive + DAY_MILLIS)
-        } catch (e: SecurityException) { throw e } catch (e: Exception) { }
-        return buildWeek(weekStart, weekEndExclusive, now, sanitize(rows)) { uids -> resolveUids(context, uids) }
-    }
-
-    /**
-     * إجماليات أيام فترة (لخلايا كالندر الشهر): مجموع الفترات الكاملة جوه كل يوم.
-     * نفس قاعدة الأسبوع: الفترة اللي بتعدي حد اليوم مش بتتحسب فيه، واليوم اللي مفيش فترات كاملة فيه hasData=false (مش صفر مؤكد).
-     * دالة نقية قابلة للاختبار.
-     */
-    fun buildDaysTotals(firstDay: Long, lastDay: Long, rows: List<Row>): List<DayTotalRow> {
-        val days = ArrayList<DayTotalRow>()
-        var d = firstDay
-        while (d <= lastDay) {
-            val dEnd = d + DAY_MILLIS
-            var total = 0L
-            var has = false
-            for (r in rows) {
-                if (r.bytes > 0L && r.start >= d && r.end <= dEnd) {
-                    total += r.bytes
-                    has = true
-                }
-            }
-            days.add(DayTotalRow(dayLabel(d), d, total, has))
-            d = dEnd
-        }
-        return days
-    }
-
-    /** إجماليات أيام الشهر الحالي لحد النهاردة من استعلام واحد. لازم يتنادى من خيط خلفية. */
-    fun loadMonthTotals(context: Context): List<DayTotalRow> {
-        val days = daysOfMonthUpToToday()
-        if (days.isEmpty()) return emptyList()
-        val today = dayStartOf(System.currentTimeMillis())
-        val nsm = context.getSystemService(Context.NETWORK_STATS_SERVICE) as NetworkStatsManager
-        var rows: List<Row> = emptyList()
-        try {
-            rows = readRows(nsm, days.first() - DAY_MILLIS, today + 2 * DAY_MILLIS)
-        } catch (e: SecurityException) { throw e } catch (e: Exception) { /* غير متاحة، مش صفر */ }
-        return buildDaysTotals(days.first(), days.last(), sanitize(rows))
+        return out.sortedWith(compareBy({ it.start }, { it.end }))
     }
 
     fun buildWeek(

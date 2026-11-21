@@ -141,4 +141,60 @@ class UsageSlotsTest {
         assertEquals(8, d.gapHours)
         assertEquals(day + 8 * H, d.rangeStart)
     }
+
+    @Test fun realZeroRecordAndMissingCoverageDiffer() {
+        val slots = UsageHistory.buildSlots(day, day + 2 * H, listOf(r(1, 0.0, 1.0, 0)))
+        assertTrue(slots.first().recorded)
+        assertEquals(0L, slots.first().bytes)
+        assertFalse(slots.last().recorded)
+        assertTrue(UsageHistory.DayData(day, slots, emptyList()).hasData)
+    }
+    @Test fun partialHourGapsAreNotSilentlyLost() {
+        val slots = UsageHistory.buildSlots(day, day + H, listOf(r(1, .25, .75, 10)))
+        assertEquals(3, slots.size)
+        assertFalse(slots[0].recorded)
+        assertEquals(day, slots[0].start)
+        assertEquals(day + H / 4, slots[0].end)
+        assertTrue(slots[1].recorded)
+        assertEquals(10 * MB, slots[1].bytes)
+        assertFalse(slots[2].recorded)
+        assertEquals(day + H, slots[2].end)
+    }
+    @Test fun exactDuplicateAggregatesAreNotDoubleCounted() {
+        val row = r(1,0.0,1.0,12)
+        assertEquals(12 * MB, UsageHistory.sanitize(listOf(row,row)).sumOf { it.bytes })
+        val part = row.copy(isAll=false,dimension="foreground")
+        assertEquals(12 * MB, UsageHistory.sanitize(listOf(part,part)).sumOf { it.bytes })
+    }
+    @Test fun dstDayBoundariesUseLocalCalendarInsteadOf24Hours() {
+        val before = java.util.TimeZone.getDefault()
+        try {
+            java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("America/New_York"))
+            val start = Calendar.getInstance().apply { set(2026,Calendar.MARCH,8,0,0,0); set(Calendar.MILLISECOND,0) }.timeInMillis
+            val end = UsageStore.addDays(start,1)
+            assertEquals(23 * H,end-start)
+            val data = UsageHistory.DayData(start, UsageHistory.buildSlots(start,end,listOf(UsageHistory.Row(1,end-H,end,MB))), emptyList())
+            assertEquals(MB,data.total)
+            assertFalse(data.slots.any { it.crossesDay })
+            assertEquals(23,data.slots.size)
+        } finally { java.util.TimeZone.setDefault(before) }
+    }
+    @Test fun monthSnapshotCellsAndDetailAgreeForEveryDayAndMissingData() {
+        val month=UsageStore.monthStart(day)
+        val rows=listOf(r(1,0.0,1.0,10),r(2,-1.0,1.0,99),r(3,9.0,11.0,70))
+        val snap=UsageStore.Snapshot(month,day+D,UsageHistory.sanitize(rows))
+        for ((date,cell) in snap.totals()) {
+            assertEquals(cell.bytes,snap.day(date).total)
+            assertEquals(cell.hasData,snap.day(date).hasData)
+        }
+    }
+    @Test fun futureRowsCannotLeakIntoTodaysCalendarTotal() {
+        val snap=UsageStore.Snapshot(UsageStore.monthStart(day),day+H/2,listOf(r(1,0.0,1.0,7),r(2,2.0,3.0,90)))
+        assertEquals(7*MB,snap.totals()[day]!!.bytes)
+    }
+    @Test fun monthNavigationAndLeapDaysUseCalendar() {
+        val leap=Calendar.getInstance().apply { set(2028,Calendar.FEBRUARY,1,0,0,0); set(Calendar.MILLISECOND,0) }.timeInMillis
+        assertEquals(29,UsageStore.monthDays(leap).size)
+        assertEquals(31,UsageStore.monthDays(UsageStore.addMonths(leap,-1)).size)
+    }
 }

@@ -7,7 +7,7 @@
     <string name="upload">UPLOAD</string>
     <string name="start_test">ابدأ اختبار السرعة</string>
     <string name="testing">جاري القياس…</string>
-    <string name="status_ready">دوس ابدأ علشان يقيس سرعة الواي فاي بتاعتك</string>
+    <string name="status_ready">اختبار الواي فاي بيستهلك حوالي ٣٥ ميجا. دوس ابدأ للقياس.</string>
     <string name="nav_speed">اختبار السرعة</string>
     <string name="nav_usage">الاستهلاك</string>
     <string name="speed_section_title">اختبار سرعة الواي فاي</string>
@@ -29,8 +29,8 @@
     <string name="theme_sky">سماوي</string>
     <string name="theme_cocoa">بني</string>
     <string name="theme_gold">ذهبي</string>
-    <string name="drawer_note">الأرقام من سجلات النظام نفسها. مفيش تقديرات ولا أرقام متخيلة: يوم أو ساعة النظام مش محتفظ بيها بتظهر صفر، ومدة احتفاظ النظام بالسجل بتختلف من موبايل للتاني.</string>
-    <string name="drawer_version">الإصدار 2.0</string>
+    <string name="drawer_note">سجل واي فاي الموبايل، مش كل أجهزة الراوتر. الفترات حسب دقة أندرويد. — يعني مفيش تسجيل، مش صفر. تفاصيل أكتر من زر ⓘ.</string>
+    <string name="drawer_version">الإصدار 3.0</string>
 
     <string name="mode_day">يوم</string>
     <string name="mode_week">أسبوع</string>

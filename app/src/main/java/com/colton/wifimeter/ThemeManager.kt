@@ -176,6 +176,7 @@ object ThemeManager {
         val colors = intArrayOf(p.accent, p.textDim)
         bottomNav.itemIconTintList = ColorStateList(states, colors)
         bottomNav.itemTextColor = ColorStateList(states, colors)
+        bottomNav.itemActiveIndicatorColor = ColorStateList.valueOf(p.accentDark)
         gauge.setPaletteColors(p.track, p.accent, p.accentDark, p.text, p.textDim, p.tick)
         hourChart?.setColors(p.track, p.accent, p.textDim, p.accent2)
     }

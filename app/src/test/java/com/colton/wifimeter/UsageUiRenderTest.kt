@@ -33,7 +33,11 @@ class UsageUiRenderTest {
     private val ch = UsageHistory.AppInfo("Chrome", "com.android.chrome", null, 1004)
 
     /** صفوف خام كأنها جاية من النظام (uid + مدى + بايتات): ساعات عادية + فترة طويلة 2-5 + ساعات ملهاش تسجيل. تمر بنفس buildSlots الإنتاجي. */
-    private fun buildFixture(dayStart: Long, now: Long, lastHour: Int): UsageHistory.DayData {
+    private val sys = UsageHistory.AppInfo("نظام أندرويد", "android", null, 1000)
+    private val fixtureApps get() = listOf(yt, tt, wa, ch, sys)
+
+    /** صفوف اليوم المختار الخام (نفس الخطة في كل مكان عشان الخلية والحلقة يطلعوا من نفس السجلات). */
+    private fun fixtureDayRows(dayStart: Long, lastHour: Int): List<UsageHistory.Row> {
         val rows = ArrayList<UsageHistory.Row>()
         val plan = mapOf(0 to 300L, 1 to 120L, 9 to 85L, 10 to 240L, 13 to 1100L, 14 to 1900L, 15 to 950L, 20 to 2400L, 21 to 3100L, 22 to 1200L)
         for ((h, mb) in plan) {
@@ -49,9 +53,43 @@ class UsageUiRenderTest {
             rows.add(UsageHistory.Row(1002, dayStart + 2 * H, dayStart + 5 * H, 200 * MB))
             rows.add(UsageHistory.Row(1001, dayStart + 2 * H, dayStart + 5 * H, 80 * MB))
         }
-        val sys = UsageHistory.AppInfo("نظام أندرويد", "android", null, 1000)
-        return UsageHistory.DayData(dayStart, UsageHistory.buildSlots(dayStart, now, rows),
-            listOf(yt, tt, wa, ch, sys))
+        return rows
+    }
+
+    private fun buildFixture(dayStart: Long, now: Long, lastHour: Int): UsageHistory.DayData =
+        UsageHistory.DayData(dayStart, UsageHistory.buildSlots(dayStart, now, fixtureDayRows(dayStart, lastHour)), fixtureApps)
+
+    /** مدى الشهر الحالي: أول يوم لحد النهاردة. */
+    private fun monthRange(): Pair<Long, Long> {
+        val today = UsageHistory.dayStartOf(System.currentTimeMillis())
+        val cal = java.util.Calendar.getInstance().apply { timeInMillis = today; set(java.util.Calendar.DAY_OF_MONTH, 1) }
+        return cal.timeInMillis to today
+    }
+
+    /**
+     * صفوف شهر كامل كأنها رد النظام على استعلام واحد: اليوم المختار بتوزيعه الكامل،
+     * وكل يوم تاني فترة واحدة 9-10 ص. نفس الصفوف بتغذي خلية الشهر وبيانات اليوم -
+     * زي الإنتاج بالظبط (loadMonthTotals و loadDay بيقرأوا نفس سجل النظام).
+     */
+    private fun fixtureMonthRows(selectedDayStart: Long): List<UsageHistory.Row> {
+        val (first, today) = monthRange()
+        val rows = ArrayList<UsageHistory.Row>()
+        var d = first
+        var i = 0
+        while (d <= today) {
+            if (d == selectedDayStart) rows.addAll(fixtureDayRows(d, 23))
+            else rows.add(UsageHistory.Row(1001, d + 9 * H, d + 10 * H, (100 + i * 37) * MB))
+            d += 86_400_000L
+            i++
+        }
+        return rows
+    }
+
+    /** بيانات اليوم المختار مبنية من نفس صفوف الشهر (زي loadDay من نفس السجل). */
+    private fun fixtureDayFromMonth(rows: List<UsageHistory.Row>, selectedDayStart: Long): UsageHistory.DayData {
+        val now = System.currentTimeMillis()
+        return UsageHistory.DayData(selectedDayStart,
+            UsageHistory.buildSlots(selectedDayStart, now, UsageHistory.sanitize(rows)), fixtureApps)
     }
 
     private fun fixtureDay(): UsageHistory.DayData {
@@ -215,37 +253,51 @@ class UsageUiRenderTest {
         renderToPng(activity, File("/home/sandbox/COLTON/build/uitest/usage-week.png"))
     }
 
-    /** حقن إجماليات الشهر زي مسار ensureMonthTotals بالظبط (النظام مش متاح في بيئة الاختبار). */
-    private fun injectMonthTotals(a: MainActivity, dayStart: Long) {
-        val totals = UsageHistory.buildDaysTotals(
-            dayStart - 19 * 86_400_000L, dayStart + 86_400_000L,
-            (0..19).map { back ->
-                UsageHistory.Row(1001, dayStart - back * 86_400_000L + 9 * H,
-                    dayStart - back * 86_400_000L + 10 * H, (100 + back * 37) * MB)
-            }
-        ).associateBy { it.dayStart }
+    /** حقن إجماليات الشهر زي مسار ensureMonthTotals بالظبط، من نفس الصفوف اللي بقت بيانات اليوم. */
+    private fun injectMonthTotals(a: MainActivity, rows: List<UsageHistory.Row>) {
+        val (first, today) = monthRange()
+        val totals = UsageHistory.buildDaysTotals(first, today, UsageHistory.sanitize(rows))
+            .associateBy { it.dayStart }
         setPrivate(a, "monthTotals", totals)
         callPrivateNoArg(a, "buildCalendarGrid")
         org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
     }
 
     @Test
+    fun calendarCellMatchesSelectedDayTotal() {
+        // اختبار رجعي: خلية الشهر وإجمالي اليوم المختار لازم يطلعوا نفس الرقم من نفس السجلات،
+        // وإلا شاشة الكالندر تبقى بتكذب على المستخدم.
+        val now = System.currentTimeMillis()
+        val selected = UsageHistory.dayStartOf(now) - 86_400_000L
+        val rows = fixtureMonthRows(selected)
+        val day = fixtureDayFromMonth(rows, selected)
+        val (first, today) = monthRange()
+        val cell = UsageHistory.buildDaysTotals(first, today, UsageHistory.sanitize(rows))
+            .first { it.dayStart == selected }
+        org.junit.Assert.assertTrue(cell.hasData)
+        org.junit.Assert.assertEquals(day.total, cell.bytes)
+        org.junit.Assert.assertTrue(day.total > 0L)
+    }
+
+    @Test
     fun renderCalendarCellsWithTotals() {
-        // إجماليات الخلايا بتتجاب من النظام (مش متاحة في بيئة الاختبار)، فبنحقنها زي مسار ensureMonthTotals
-        val day = fixtureDay()
-        val a = showDay("sea", day)
-        injectMonthTotals(a, day.dayStart)
+        // إجماليات الخلايا من نفس سجلات اليوم المختار: رقم الخلية = رقم الحلقة بالظبط
+        val selected = UsageHistory.dayStartOf(System.currentTimeMillis()) - 86_400_000L
+        val rows = fixtureMonthRows(selected)
+        val a = showDay("sea", fixtureDayFromMonth(rows, selected))
+        injectMonthTotals(a, rows)
         renderToPng(a, File("/home/sandbox/COLTON/build/uitest/usage-calendar-totals.png"),
             a.findViewById(R.id.selectorCalendar))
     }
 
     @Test
     fun renderUsageDayAllThemes() {
-        // كل الثيمات (الستة الأصلية + الجديدة) على نفس الشاشة، والكالندر بإجمالياته زي حالة التطبيق النهائية
+        // كل الثيمات (الستة الأصلية + الجديدة) على نفس الشاشة، والكالندر بإجمالياته من نفس سجلات اليوم
         for (palette in ThemeManager.palettes) {
-            val day = fixtureDay()
-            val activity = showDay(palette.id, day)
-            injectMonthTotals(activity, day.dayStart)
+            val selected = UsageHistory.dayStartOf(System.currentTimeMillis()) - 86_400_000L
+            val rows = fixtureMonthRows(selected)
+            val activity = showDay(palette.id, fixtureDayFromMonth(rows, selected))
+            injectMonthTotals(activity, rows)
             renderToPng(activity, File("/home/sandbox/COLTON/build/uitest/usage-day-theme-" + palette.id + ".png"))
         }
     }
@@ -253,9 +305,10 @@ class UsageUiRenderTest {
     @Test
     fun renderDrawerOpenRight() {
         // قائمة الثيمات بتفتح من ناحية اليمين (نفس ناحية زرار المنيو)
-        val day = fixtureDay()
-        val a = showDay("sky", day)
-        injectMonthTotals(a, day.dayStart)
+        val selected = UsageHistory.dayStartOf(System.currentTimeMillis()) - 86_400_000L
+        val rows = fixtureMonthRows(selected)
+        val a = showDay("sky", fixtureDayFromMonth(rows, selected))
+        injectMonthTotals(a, rows)
         a.findViewById<androidx.drawerlayout.widget.DrawerLayout>(R.id.drawerLayout)
             .openDrawer(android.view.Gravity.RIGHT, false)
         org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()

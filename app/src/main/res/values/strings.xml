@@ -50,7 +50,7 @@
     <string name="usage_col_app">التطبيق</string>
     <string name="tab_intervals">الفترات</string>
     <string name="tab_timeline">الرسم الزمني</string>
-    <string name="usage_timeline_hint">كل بلوك فترة تسجيل فعلية في مكانها الزمني الحقيقي · المخطط = جارية · المتقطع = عابرة لنص الليل · الفراغ = بلا تسجيل (مش صفر مؤكد).</string>
+    <string name="usage_timeline_hint">كل بلوك فترة تسجيل فعلية في مكانها الزمني الحقيقي: طول البلوك = مدة الفترة، والرقم جواه = استهلاكها بالميجا · المخطط = جارية · المتقطع = عابرة لنص الليل · الفراغ = بلا تسجيل (مش صفر مؤكد).</string>
     <string name="usage_crossing_header">خارج إجمالي اليوم</string>
     <string name="chip_complete">مكتملة</string>
     <string name="chip_ongoing">غير نهائية</string>

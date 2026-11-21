@@ -17,16 +17,14 @@ object NetStats {
 
     enum class State { RECORDED, CURRENT, FUTURE, UNAVAILABLE, NO_ACCESS }
 
-    /** خانة ساعة كاملة [start, end). bytes null لو مفيش بيانات مسجلة فعلاً. */
-    data class Hour(val start: Long, val end: Long, val bytes: Long?, val state: State)
+    /** خانة ساعة [start, end). bytes null لو مفيش بيانات مسجلة. partial = النظام بدأ التسجيل في منتصف الساعة. */
+    data class Hour(val start: Long, val end: Long, val bytes: Long?, val state: State, val partial: Boolean = false)
 
-    data class Day(val start: Long, val hours: List<Hour>) {
-        /** مجموع الساعات المسجلة فقط. null لو مفيش ولا ساعة مسجلة. */
-        val total: Long? get() {
-            val known = hours.filter { it.bytes != null }
-            return if (known.isEmpty()) null else known.sumOf { it.bytes!! }
-        }
-        val hasUnavailable: Boolean get() = hours.any { it.state == State.UNAVAILABLE }
+    /** total = استعلام واحد لليوم كله. مجموع الساعات = total بالظبط (فروق تراكمية، من غير تقريب ولا عد مزدوج). */
+    data class Day(val start: Long, val hours: List<Hour>, val total: Long?, val bucketMs: Long?) {
+        val hasUnavailable: Boolean get() = hours.any { it.state == State.UNAVAILABLE || it.partial }
+        /** لو النظام بيقسّم السجل لفترات أطول من ساعة، توزيع الساعات تقريبي (النظام بيوزع الفترة بالتناسب). */
+        val coarse: Boolean get() = (bucketMs ?: 0L) > 3_600_000L + 1000
     }
 
     fun hasAccess(ctx: Context): Boolean {
@@ -79,35 +77,54 @@ object NetStats {
 
     fun clearCache() { synchronized(cache) { cache.clear() }; cachedFirstAt = 0L }
 
-    /** يوم كامل ساعة بساعة. الأيام الماضية بتتخزن مؤقتاً، اليوم الحالي بيتجدد دايماً. */
+    /** أطول فترة تجميع (بالمللي ثانية) في سجل النظام لفترة معينة. */
+    @Suppress("DEPRECATION")
+    fun bucketSpan(ctx: Context, start: Long, end: Long): Long? = try {
+        val st = nsm(ctx).querySummary(ConnectivityManager.TYPE_WIFI, null, start, end)
+        val b = NetworkStats.Bucket(); var max = 0L; var n = 0
+        try { while (st.hasNextBucket()) { st.getNextBucket(b); n++; max = maxOf(max, b.endTimeStamp - b.startTimeStamp) } } finally { st.close() }
+        if (n == 0) null else max
+    } catch (e: Exception) { null }
+
+    /**
+     * يوم كامل. الإجمالي استعلام واحد من أول تسجيل لحد دلوقتي. كل ساعة = الفرق بين قراءتين تراكميتين،
+     * فمجموع الساعات = إجمالي اليوم بالبايت بالظبط. الساعات اللي قبل أول تسجيل «غير متاح» مش صفر.
+     */
     fun day(ctx: Context, start: Long, now: Long = System.currentTimeMillis()): Day {
         val today = dayStart(now)
         if (start < today) synchronized(cache) { cache[start]?.let { return it } }
         val access = hasAccess(ctx)
+        val dayEnd = addDays(start, 1)
         val first = if (!access) null else {
             if (now - cachedFirstAt > 60_000) { cachedFirst = firstRecorded(ctx, now); cachedFirstAt = now }
             cachedFirst
         }
+        val bounds = ArrayList<Long>(); bounds.add(start)
+        run { var h = start; while (h < dayEnd) { val c = Calendar.getInstance().apply { timeInMillis = h; add(Calendar.HOUR_OF_DAY, 1) }; h = minOf(c.timeInMillis, dayEnd); bounds.add(h) } }
         val hours = ArrayList<Hour>(24)
-        var h = start
-        while (true) {
-            // حد الساعة بيتحسب بالتقويم عشان تغيّر التوقيت الصيفي ميبوّظش الأيام.
-            val c = Calendar.getInstance().apply { timeInMillis = h; add(Calendar.HOUR_OF_DAY, 1) }
-            val end = c.timeInMillis
-            if (h >= addDays(start, 1)) break
-            val end2 = minOf(end, addDays(start, 1))
+        var base: Long? = null            // بداية القياس التراكمي
+        var prev = 0L
+        var total: Long? = null
+        for (i in 0 until bounds.size - 1) {
+            val hs = bounds[i]; val he = bounds[i + 1]
             hours.add(when {
-                !access -> Hour(h, end2, null, State.NO_ACCESS)
-                h >= now -> Hour(h, end2, null, State.FUTURE)
-                first == null || end2 <= first -> Hour(h, end2, null, State.UNAVAILABLE)
+                !access -> Hour(hs, he, null, State.NO_ACCESS)
+                hs >= now -> Hour(hs, he, null, State.FUTURE)
+                first == null || he <= first -> Hour(hs, he, null, State.UNAVAILABLE)
                 else -> {
-                    val b = rawTotal(ctx, maxOf(h, first), minOf(end2, now))
-                    Hour(h, end2, b, if (end2 > now) State.CURRENT else State.RECORDED)
+                    val from = maxOf(hs, first)
+                    if (base == null) base = from
+                    val upTo = minOf(he, now)
+                    val cum = rawTotal(ctx, base!!, upTo)
+                    if (cum == null) Hour(hs, he, null, State.UNAVAILABLE) else {
+                        val b = (cum - prev).coerceAtLeast(0L); prev = cum; total = cum
+                        Hour(hs, he, b, if (he > now) State.CURRENT else State.RECORDED, partial = first > hs)
+                    }
                 }
             })
-            h = end2
         }
-        val d = Day(start, hours)
+        val gran = if (access && base != null) bucketSpan(ctx, base!!, minOf(dayEnd, now)) else null
+        val d = Day(start, hours, total, gran)
         if (start < today && access) synchronized(cache) { cache[start] = d }
         return d
     }

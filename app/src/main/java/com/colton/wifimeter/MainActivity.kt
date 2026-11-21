@@ -30,6 +30,7 @@ class MainActivity : AppCompatActivity() {
 
         val root = FrameLayout(this).apply { background = Theme.background(p); layoutDirection = View.LAYOUT_DIRECTION_RTL }
         root.addView(BubblesView(this, p, Theme.animations(this)), ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        if (p.id == "vice") root.addView(android.widget.ImageView(this).apply { setImageResource(R.drawable.bg_palms); alpha = 0.16f; scaleType = android.widget.ImageView.ScaleType.CENTER_CROP }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; fitsSystemWindows = true }
         val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; layoutDirection = View.LAYOUT_DIRECTION_RTL; setPadding(dp(8), dp(6), dp(8), dp(6)) }
         back = text("›", 30f, p.accent2, true, Gravity.CENTER).apply { setOnClickListener { pop() }; contentDescription = "رجوع" }

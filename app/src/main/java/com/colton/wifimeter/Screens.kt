@@ -36,9 +36,16 @@ class HomeScreen : Screen("COLTON") {
         val p = Theme.current(a)
         return wrap(a) {
             if (!NetStats.hasAccess(a)) { addView(accessCard(a, p)); return@wrap }
-            val ring = RingView(a, p, Theme.animations(a)).apply { big = "…"; small = "اليوم" }
-            addView(ring, LinearLayout.LayoutParams(a.dp(240), a.dp(240)).apply { gravity = Gravity.CENTER_HORIZONTAL; setMargins(0, a.dp(8), 0, a.dp(12)) })
-            val note = a.text("", 13f, p.dim, gravity = Gravity.CENTER); addView(note)
+            val ring = RingView(a, p, Theme.animations(a)).apply { big = ""; small = "" }
+            val big = a.text("…", 36f, p.text, true); val sub = a.text("استهلاك واي فاي اليوم", 14f, p.dim)
+            val note = a.text("", 12f, p.dim)
+            addView(a.column(p).apply {
+                val r = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; layoutDirection = View.LAYOUT_DIRECTION_RTL; gravity = Gravity.CENTER_VERTICAL }
+                val tx = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; addView(sub); addView(big); addView(note) }
+                r.addView(tx, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                r.addView(ring, LinearLayout.LayoutParams(a.dp(84), a.dp(84)))
+                addView(r)
+            })
             val cards = a.column(p, card = false); addView(cards)
             val now = System.currentTimeMillis(); val today = NetStats.dayStart(now)
             bg {
@@ -47,9 +54,9 @@ class HomeScreen : Screen("COLTON") {
                 val week = (0 until 7).map { NetStats.day(a, NetStats.addDays(wk, it)) }
                 ui {
                     val t = d.total
-                    ring.big = if (t == null) "—" else Fmt.sizeShort(a, t); ring.small = "استهلاك اليوم"
+                    big.text = if (t == null) "—" else Fmt.size(a, t)
                     ring.fraction = if (t == null) 0f else t.toFloat() / Theme.goal(a)
-                    note.text = "الهدف اليومي ${Fmt.size(a, Theme.goal(a))} · من إحصائيات واي فاي النظام"
+                    note.text = if (t == null) "النظام ملوش سجل لليوم" else "الحلقة = نسبة من هدفك ${Fmt.size(a, Theme.goal(a))} (بتغيّره من الإعدادات)"
                     val wt = week.mapNotNull { it.total }.let { if (it.isEmpty()) null else it.sum() }
                     cards.addView(a.row(p, "إجمالي الأسبوع (من السبت)", Fmt.sizeOrDash(a, wt)))
                     val last = d.hours.lastOrNull { it.bytes != null }
@@ -128,7 +135,12 @@ class UsageScreen : Screen("الاستهلاك") {
                     tv.text = "${Fmt.dayNum(day)}\n" + (if (day > now) "" else if (t == null) "—" else Fmt.sizeShort(a, t))
                     if (t != null) tv.background = Theme.cardBg(p, a.dp(10).toFloat(), false).also { it.setColor(Theme.withAlpha(p.accent, 40 + (170 * t / max).toInt())) }
                 }
-                total.text = if (any) "إجمالي الشهر ${Fmt.size(a, sum)} · الأيام اللي فيها «—» النظام مسجلهاش" else "مفيش بيانات مسجلة لهذا الشهر"
+                total.text = if (any) "مجموع أيام الشهر ${Fmt.size(a, sum)} · «—» = النظام مسجلهاش" else "مفيش بيانات مسجلة لهذا الشهر"
+                bg {
+                    val first = NetStats.firstRecorded(a)
+                    val whole = if (first == null) null else NetStats.rawTotal(a, maxOf(ms, first), minOf(end, now))
+                    ui { if (whole != null && any) total.text = total.text.toString() + "\nاستعلام الشهر كله: ${Fmt.size(a, whole)} · الفرق ${Fmt.size(a, kotlin.math.abs(whole - sum))} (حدود/تقريب النظام، مش معدّل)" }
+                }
             }
         }
     }
@@ -148,7 +160,12 @@ class UsageScreen : Screen("الاستهلاك") {
             ui {
                 bars.values = res.map { it?.total }
                 val t = res.mapNotNull { it?.total }
-                total.text = if (t.isEmpty()) "مفيش بيانات مسجلة لهذا الأسبوع" else "إجمالي الأسبوع ${Fmt.size(a, t.sum())}"
+                total.text = if (t.isEmpty()) "مفيش بيانات مسجلة لهذا الأسبوع" else "مجموع أيام الأسبوع ${Fmt.size(a, t.sum())}"
+                bg {
+                    val first = NetStats.firstRecorded(a)
+                    val whole = if (first == null) null else NetStats.rawTotal(a, maxOf(ws, first), minOf(NetStats.addDays(ws, 7), now))
+                    ui { if (whole != null && t.isNotEmpty()) total.text = total.text.toString() + "\nاستعلام الأسبوع كله: ${Fmt.size(a, whole)} · الفرق ${Fmt.size(a, kotlin.math.abs(whole - t.sum()))}" }
+                }
                 days.forEachIndexed { i, day -> list.addView(a.row(p, Fmt.fullDay(day), if (day > now) "لسه" else Fmt.sizeOrDash(a, res[i]?.total)) { a.openUsageDay(day) }) }
             }
         }
@@ -164,6 +181,7 @@ class DayScreen(private val start: Long) : Screen("تفاصيل اليوم") {
             val total = a.text("جاري القراءة…", 16f, p.accent2, true, Gravity.CENTER); addView(total)
             val note = a.text("", 12f, p.dim, gravity = Gravity.CENTER); addView(note)
             val bars = BarsView(a, p); addView(bars, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, a.dp(170)).apply { setMargins(0, a.dp(8), 0, a.dp(8)) })
+            addView(a.pill(p, "تبديل: أعمدة / خط", filled = false) { bars.line = !bars.line })
             val list = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }; addView(list)
             val nav = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; layoutDirection = View.LAYOUT_DIRECTION_RTL }
             nav.addView(a.pill(p, "اليوم السابق", filled = false) { a.openUsageDay(NetStats.addDays(start, -1), replace = true) }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(a.dp(3), 0, a.dp(3), 0) })
@@ -174,7 +192,7 @@ class DayScreen(private val start: Long) : Screen("تفاصيل اليوم") {
                 val d = NetStats.day(a, start)
                 ui {
                     total.text = d.total?.let { "إجمالي اليوم ${Fmt.size(a, it)}" } ?: "مفيش بيانات مسجلة لليوم ده"
-                    note.text = if (d.hasUnavailable) "الساعات اللي فيها «—» النظام مسجلهاش، وده مش معناه صفر" else "ساعة بساعة، متصلة من 12 ص لـ 12 ص"
+                    note.text = (if (d.hasUnavailable) "«—» = النظام مسجلهاش (مش صفر). " else "") + (if (d.coarse) "تقسيم الساعات تقريبي لأن النظام بيجمّع أكتر من ساعة." else "مجموع الساعات = إجمالي اليوم")
                     bars.values = d.hours.map { it.bytes }
                     bars.labels = d.hours.mapIndexed { i, h -> if (i % 3 == 0) Fmt.hour(h.start).replace(" ", "") else "" }
                     bars.onPick = { i -> a.push(HourScreen(d, i)) }
@@ -182,7 +200,7 @@ class DayScreen(private val start: Long) : Screen("تفاصيل اليوم") {
                         val right = when (h.state) {
                             NetStats.State.FUTURE -> "لسه"
                             NetStats.State.CURRENT -> Fmt.sizeOrDash(a, h.bytes) + " (جارية)"
-                            else -> Fmt.sizeOrDash(a, h.bytes)
+                            else -> (if (d.coarse && h.bytes != null) "≈ " else "") + Fmt.sizeOrDash(a, h.bytes) + (if (h.partial) " (جزئي)" else "")
                         }
                         list.addView(a.row(p, Fmt.hourRange(h.start, h.end), right) { a.push(HourScreen(d, i)) })
                     }
@@ -209,7 +227,7 @@ class HourScreen(private val day: NetStats.Day, private val idx: Int) : Screen("
                 }, 14f, p.dim, gravity = Gravity.CENTER))
                 h.bytes?.let { b -> day.total?.takeIf { it > 0 }?.let { t -> addView(a.text("${b * 100 / t}٪ من استهلاك اليوم".replace("٪", "%"), 14f, p.text, gravity = Gravity.CENTER).apply { setPadding(0, a.dp(8), 0, 0) }) } }
             })
-            addView(a.text("أندرويد بيسجل استهلاك الواي فاي مجمّع في ساعات، فمفيش تفصيل بالدقيقة.", 12f, p.dim, gravity = Gravity.CENTER).apply { setPadding(0, 0, 0, a.dp(10)) })
+            addView(a.text("الرقم ده فرق قراءتين من سجل النظام عند حدود الساعة. لو النظام مجمّع الفترة في سجل أطول من ساعة، الرقم موزّع بالتناسب وبيتعلّم بـ ≈. مفيش تفصيل بالدقيقة في القراءة دي.", 12f, p.dim, gravity = Gravity.CENTER).apply { setPadding(0, 0, 0, a.dp(10)) })
             val nav = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; layoutDirection = View.LAYOUT_DIRECTION_RTL }
             if (idx > 0) nav.addView(a.pill(p, "الساعة اللي قبلها", filled = false) { a.pop(); a.push(HourScreen(day, idx - 1)) }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(a.dp(3), 0, a.dp(3), 0) })
             if (idx < day.hours.size - 1) nav.addView(a.pill(p, "الساعة اللي بعدها", filled = false) { a.pop(); a.push(HourScreen(day, idx + 1)) }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(a.dp(3), 0, a.dp(3), 0) })
@@ -285,7 +303,8 @@ class SettingsScreen : Screen("الإعدادات") {
 }
 
 /** شاشة تحقق: بتعرض أرقام اليوم من قراءتين مختلفتين لنفس بيانات النظام عشان تقارنها بشاشة إعدادات أندرويد. */
-class VerifyScreen : Screen("مقارنة مع النظام") {
+/** بيعرض قراءات مختلفة لنفس سجل النظام جنب بعض. مفيش ضمان إنها تطابق شاشة أي جهاز؛ المقارنة بتتعمل بالعين على الموبايل. */
+class VerifyScreen : Screen("قراءات اليوم من النظام") {
     override fun view(a: MainActivity): View {
         val p = Theme.current(a)
         return wrap(a) {
@@ -294,17 +313,22 @@ class VerifyScreen : Screen("مقارنة مع النظام") {
             box.addView(a.text("جاري القراءة…", 15f, p.dim))
             val now = System.currentTimeMillis(); val s = NetStats.dayStart(now)
             bg {
-                val direct = NetStats.rawTotal(a, s, now)
                 NetStats.clearCache()
-                val d = NetStats.day(a, s, now)
                 val first = NetStats.firstRecorded(a, now)
+                val direct = if (first == null) null else NetStats.rawTotal(a, maxOf(s, first), now)
+                val d = NetStats.day(a, s, now)
+                val sumH = d.hours.mapNotNull { it.bytes }.let { if (it.isEmpty()) null else it.sum() }
                 ui {
                     box.removeAllViews()
                     fun r(k: String, v: String) = box.addView(a.row(p, k, v))
-                    r("استعلام واحد لليوم كله من بدايته", direct?.let { Fmt.size(a, it) + " ($it بايت)" } ?: "—")
-                    r("مجموع ساعات اليوم في التطبيق", d.total?.let { Fmt.size(a, it) + " ($it بايت)" } ?: "—")
+                    r("استعلام واحد من بداية اليوم", direct?.let { "${Fmt.size(a, it)} ($it بايت)" } ?: "—")
+                    r("مجموع ساعات اليوم", sumH?.let { "${Fmt.size(a, it)} ($it بايت)" } ?: "—")
                     r("أول تسجيل عند النظام", first?.let { "${Fmt.fullDay(it)} ${Fmt.hour(it)}" } ?: "—")
-                    box.addView(a.text("قارن الرقم ده برقم واي فاي اليوم في إعدادات أندرويد > الاتصالات > استخدام البيانات (نفس الفترة والتوقيت). لو اختلفوا، الفرق بيتقال هنا، مش بنخمّنه. الوحدات بنفس تنسيق النظام (بالألف).", 13f, p.dim).apply { setPadding(0, a.dp(8), 0, 0) })
+                    r("أطول فترة تجميع في سجل النظام", d.bucketMs?.let { "${it / 60000} دقيقة" } ?: "—")
+                    box.addView(a.text(
+                        (if (d.coarse) "النظام بيجمّع السجل في فترات أطول من ساعة، فتقسيم الساعات تقريبي (موزّع بالتناسب). " else "") +
+                        "الرقمين الأولين مفروض يتساووا. لو شفت اختلاف بين رقم اليوم هنا وشاشة استخدام البيانات في إعدادات موبايلك، قول لنا الفرق والفترة، لأن أندرويد ممكن يحسب بحدود فترات أو أنواع شبكة مختلفة.",
+                        13f, p.dim).apply { setPadding(0, a.dp(8), 0, 0) })
                 }
             }
         }

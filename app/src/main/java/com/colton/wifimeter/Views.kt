@@ -52,6 +52,7 @@ class BarsView(ctx: Context, private val p: Theme.P) : View(ctx) {
     var labels: List<String> = emptyList(); set(v) { field = v; invalidate() }
     var onPick: ((Int) -> Unit)? = null
     var selected = -1; set(v) { field = v; invalidate() }
+    var line = false; set(v) { field = v; invalidate() }
     private val bar = Paint(Paint.ANTI_ALIAS_FLAG)
     private val na = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Theme.withAlpha(p.text, 28) }
     private val txt = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = p.dim; textAlign = Paint.Align.CENTER }
@@ -63,6 +64,24 @@ class BarsView(ctx: Context, private val p: Theme.P) : View(ctx) {
         val labelH = height * 0.16f; val top = height * 0.05f; val ch = height - labelH - top
         val max = (values.filterNotNull().maxOrNull() ?: 0L).coerceAtLeast(1L)
         txt.textSize = min(bw * 0.9f, height * 0.11f)
+        if (line) {
+            val path = Path(); var started = false; val pts = ArrayList<PointF>()
+            for (i in 0 until n) {
+                val x = width - gap - (i + 1) * bw - i * gap + bw / 2
+                rects.add(RectF(x - bw / 2 - gap / 2, 0f, x + bw / 2 + gap / 2, height.toFloat()))
+                val v = values[i]
+                if (v == null) { started = false; if (i < labels.size && labels[i].isNotEmpty()) c.drawText(labels[i], x, height - labelH * 0.25f, txt); continue }
+                val y = top + ch - ch * (v.toFloat() / max)
+                if (!started) { path.moveTo(x, y); started = true } else path.lineTo(x, y)
+                pts.add(PointF(x, y))
+                if (i < labels.size && labels[i].isNotEmpty()) c.drawText(labels[i], x, height - labelH * 0.25f, txt)
+            }
+            val lp = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = height * 0.02f; color = p.accent2; strokeJoin = Paint.Join.ROUND }
+            c.drawPath(path, lp)
+            val dp = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = p.accent }
+            pts.forEach { c.drawCircle(it.x, it.y, height * 0.022f, dp) }
+            return
+        }
         for (i in 0 until n) {
             // الاتجاه: العمود الأول على اليمين (RTL)
             val x = width - gap - (i + 1) * bw - i * gap

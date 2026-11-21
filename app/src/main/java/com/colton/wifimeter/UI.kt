@@ -48,7 +48,7 @@ fun Context.row(p: Theme.P, left: String, right: String, onClick: (() -> Unit)? 
     background = Theme.cardBg(p, dp(18).toFloat())
     layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 0, 0, dp(10)) }
     addView(text(left, 16f, p.text).apply { layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f) })
-    addView(text(right, 16f, p.accent2, true))
+    addView(text(right, 16f, Theme.accentText(p), true))
     if (onClick != null) { isClickable = true; isFocusable = true; setOnClickListener { onClick() }; pressable() }
 }
 
@@ -59,7 +59,7 @@ fun Context.hourRow(p: Theme.P, left: String, right: String, fraction: Float, on
     layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 0, 0, dp(10)) }
     val top = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; layoutDirection = View.LAYOUT_DIRECTION_RTL; gravity = Gravity.CENTER_VERTICAL }
     top.addView(text(left, 16f, p.text).apply { layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f) })
-    top.addView(text(right, 16f, p.accent2, true))
+    top.addView(text(right, 16f, Theme.accentText(p), true))
     addView(top)
     addView(object : View(context) {
         val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)

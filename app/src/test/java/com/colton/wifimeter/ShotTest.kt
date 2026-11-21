@@ -63,6 +63,22 @@ class ShotTest {
         NetStats.override = null
     }
 
+    @Test fun menuAndIcon() {
+        NetStats.override = Demo(); synthetic = true
+        Theme.set(RuntimeEnvironment.getApplication(), "sea_light")
+        val a = open()
+        fun find(v: View, t: String): View? { if (v is android.widget.TextView && v.text.toString() == t) return v; if (v is android.view.ViewGroup) for (i in 0 until v.childCount) find(v.getChildAt(i), t)?.let { return it }; return null }
+        find(a.window.decorView, "\u2630")!!.performClick(); settle(); shot(a, "m_menu_sea_light")
+        Theme.set(RuntimeEnvironment.getApplication(), "vice")
+        val b = open(); find(b.window.decorView, "\u2630")!!.performClick(); settle(); shot(b, "m_menu_vice")
+        val ctx = RuntimeEnvironment.getApplication()
+        val d = androidx.core.content.res.ResourcesCompat.getDrawable(ctx.resources, R.mipmap.ic_launcher, null)!!
+        val bmp = Bitmap.createBitmap(432, 432, Bitmap.Config.ARGB_8888); val c = Canvas(bmp); c.drawColor(android.graphics.Color.rgb(120, 120, 120))
+        d.setBounds(0, 0, 432, 432); d.draw(c)
+        File("/tmp/shots/icon.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        NetStats.override = null
+    }
+
     @Test fun themes() {
         NetStats.override = Demo(); synthetic = true
         Theme.all.forEach { t -> Theme.set(RuntimeEnvironment.getApplication(), t.id); val a = open(); shot(a, "theme_${t.id}") }

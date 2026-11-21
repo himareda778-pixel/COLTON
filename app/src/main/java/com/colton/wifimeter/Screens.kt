@@ -22,6 +22,13 @@ private fun wrap(a: MainActivity, body: LinearLayout.() -> Unit): View = ScrollV
     addView(LinearLayout(a).apply {
         orientation = LinearLayout.VERTICAL; layoutDirection = View.LAYOUT_DIRECTION_RTL
         setPadding(a.dp(16), a.dp(8), a.dp(16), a.dp(20)); body()
+        // نصوص مباشرة على الخلفية المتدرجة: نضع لها خلفية شبه معتمة حتى تبقى مقروءة في أسفل التدرج
+        val pp = Theme.current(a)
+        (0 until childCount).map { getChildAt(it) }.filterIsInstance<TextView>().forEach { tv ->
+            tv.background = Theme.cardBg(pp, a.dp(14).toFloat(), false).also { it.setColor(Theme.withAlpha(pp.card, 0xE0)) }
+            tv.setPadding(a.dp(14), a.dp(8), a.dp(14), a.dp(8))
+            tv.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, a.dp(4), 0, a.dp(8)) }
+        }
     })
 }
 
@@ -192,7 +199,7 @@ class DayScreen(private val start: Long) : Screen("تفاصيل اليوم") {
         return wrap(a) {
             if (!NetStats.hasAccess(a)) { addView(accessCard(a, p)); return@wrap }
             addView(a.text(Fmt.fullDay(start), 20f, p.text, true, Gravity.CENTER))
-            val total = a.text("جاري القراءة…", 16f, p.accent2, true, Gravity.CENTER); addView(total)
+            val total = a.text("جاري القراءة…", 16f, Theme.accentText(p), true, Gravity.CENTER); addView(total)
             val note = a.text("", 14f, p.dim, gravity = Gravity.CENTER); addView(note)
             val bars = BarsView(a, p); addView(bars, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, a.dp(170)).apply { setMargins(0, a.dp(8), 0, a.dp(8)) })
             addView(a.pill(p, "تبديل العرض: أعمدة / خط", filled = false) { bars.line = !bars.line })
@@ -232,7 +239,7 @@ class HourScreen(private val day: NetStats.Day, private val idx: Int) : Screen("
             addView(a.column(p).apply {
                 addView(a.text(Fmt.fullDay(day.start), 14f, p.dim, gravity = Gravity.CENTER))
                 addView(a.text(Fmt.hourRange(h.start, h.end), 22f, p.text, true, Gravity.CENTER))
-                addView(a.text(Fmt.sizeOrDash(a, h.bytes), 34f, p.accent2, true, Gravity.CENTER).apply { setPadding(0, a.dp(12), 0, a.dp(4)) })
+                addView(a.text(Fmt.sizeOrDash(a, h.bytes), 34f, Theme.accentText(p), true, Gravity.CENTER).apply { setPadding(0, a.dp(12), 0, a.dp(4)) })
                 addView(a.text(when (h.state) {
                     NetStats.State.RECORDED -> "مسجلة من النظام"
                     NetStats.State.CURRENT -> "الساعة جارية، والرقم حتى اللحظة"
@@ -306,20 +313,12 @@ class SettingsScreen : Screen("الإعدادات") {
         val p = Theme.current(a)
         return wrap(a) {
             addView(a.text("المظهر", 17f, p.text, true).apply { setPadding(0, 0, 0, a.dp(6)) })
-            val g = GridLayout(a).apply { columnCount = 3; layoutDirection = View.LAYOUT_DIRECTION_RTL }
-            val w = (a.resources.displayMetrics.widthPixels - a.dp(32)) / 3
             val dm = Theme.isDarkMode(a)
             addView(LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; layoutDirection = View.LAYOUT_DIRECTION_RTL
                 listOf("داكن" to true, "فاتح" to false).forEach { (lbl, d) ->
                     addView(a.pill(p, lbl, filled = dm == d) { Theme.setDarkMode(a, d); a.recreate() }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(a.dp(3), 0, a.dp(3), 0) })
                 } })
-            Theme.families.map { Theme.variant(it, dm) }.forEach { t ->
-                g.addView(a.text(t.name, 14f, t.text, true, Gravity.CENTER).apply {
-                    background = Theme.swatch(t).also { it.cornerRadius = a.dp(14).toFloat(); it.setStroke(if (t.family == p.family) a.dp(3) else a.dp(1), if (t.family == p.family) t.accent2 else t.accent) }
-                    setOnClickListener { Theme.setFamily(a, t.family); a.recreate() }; pressable()
-                }, GridLayout.LayoutParams().apply { width = w - a.dp(8); height = a.dp(64); setMargins(a.dp(4), a.dp(4), a.dp(4), a.dp(4)) })
-            }
-            addView(g)
+            addView(themeGrid(a, p, 3, a.resources.displayMetrics.widthPixels - a.dp(32)))
             addView(a.text("الحركة", 17f, p.text, true).apply { setPadding(0, a.dp(14), 0, a.dp(6)) })
             addView(LinearLayout(a).apply {
                 orientation = LinearLayout.HORIZONTAL; layoutDirection = View.LAYOUT_DIRECTION_RTL; gravity = Gravity.CENTER_VERTICAL
@@ -386,4 +385,18 @@ class VerifyScreen : Screen("قراءات اليوم من النظام") {
             }
         }
     }
+}
+
+/** شبكة اختيار السمات (سمة واحدة لكل عائلة لونية، بحسب الوضع الحالي). */
+fun themeGrid(a: MainActivity, p: Theme.P, cols: Int, totalW: Int): GridLayout {
+    val g = GridLayout(a).apply { columnCount = cols; layoutDirection = View.LAYOUT_DIRECTION_RTL }
+    val w = totalW / cols
+    val dm = Theme.isDarkMode(a)
+    Theme.families.map { Theme.variant(it, dm) }.forEach { t ->
+        g.addView(a.text(t.name, 14f, t.text, true, Gravity.CENTER).apply {
+            background = Theme.swatch(t).also { it.cornerRadius = a.dp(14).toFloat(); it.setStroke(if (t.family == p.family) a.dp(3) else a.dp(1), if (t.family == p.family) t.accent2 else t.accent) }
+            setOnClickListener { Theme.setFamily(a, t.family); a.recreate() }; pressable()
+        }, GridLayout.LayoutParams().apply { width = w - a.dp(8); height = a.dp(64); setMargins(a.dp(4), a.dp(4), a.dp(4), a.dp(4)) })
+    }
+    return g
 }

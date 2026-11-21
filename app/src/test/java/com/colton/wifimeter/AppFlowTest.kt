@@ -96,6 +96,14 @@ class AppFlowTest {
             } }
         }
         Theme.all.forEach { t ->
+            org.junit.Assert.assertTrue("accent text on card ${t.id}", Theme.contrast(Theme.accentText(t), t.card) >= 4.5)
+            org.junit.Assert.assertTrue("accent text on top ${t.id}", Theme.contrast(Theme.accentText(t), t.bgTop) >= 4.5)
+            // secondary text: derived palettes must reach 4.5; the exact guide palettes (flat) are kept as supplied, floor 4.1
+            org.junit.Assert.assertTrue("dim on card ${t.id}", Theme.contrast(t.dim, t.card) >= (if (t.flat) 4.1 else 4.5))
+            org.junit.Assert.assertTrue("dim on top ${t.id}", Theme.contrast(t.dim, t.bgTop) >= (if (t.flat) 4.1 else 4.5))
+            org.junit.Assert.assertTrue("text on bottom ${t.id}", Theme.contrast(t.text, t.card) >= 4.5)
+        }
+        Theme.all.forEach { t ->
             org.junit.Assert.assertTrue("text on bg ${t.id}", Theme.contrast(t.text, t.bgTop) >= 4.5)
             org.junit.Assert.assertTrue("text on card ${t.id}", Theme.contrast(t.text, t.card) >= 4.5)
             println("CONTRAST ${t.id} dimOnBg=%.2f dimOnCard=%.2f".format(Theme.contrast(t.dim, t.bgTop), Theme.contrast(t.dim, t.card)))

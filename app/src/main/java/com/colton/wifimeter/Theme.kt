@@ -51,6 +51,15 @@ object Theme {
     fun swatch(p: P): GradientDrawable = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, smoothColors(p.bgTop, p.bgBottom)).apply { setDither(true) }
     private fun lum(x: Int): Double { fun ch(v: Int): Double { val s = v / 255.0; return if (s <= 0.03928) s / 12.92 else Math.pow((s + 0.055) / 1.055, 2.4) }; return 0.2126 * ch(Color.red(x)) + 0.7152 * ch(Color.green(x)) + 0.0722 * ch(Color.blue(x)) }
     fun contrast(a: Int, b: Int): Double { val x = lum(a); val y = lum(b); return (maxOf(x, y) + 0.05) / (minOf(x, y) + 0.05) }
+    /** لون الأرقام والرموز النصية المميزة: يقترب من لون النص حتى يصل التباين 4.5 على البطاقة والخلفية العليا. */
+    fun accentText(p: P): Int {
+        var c = p.accent2; var k = 0f
+        while (k < 1f && (contrast(c, p.card) < 4.5 || contrast(c, p.bgTop) < 4.5)) {
+            k += 0.05f
+            c = Color.rgb((Color.red(p.accent2) + (Color.red(p.text) - Color.red(p.accent2)) * k).toInt(), (Color.green(p.accent2) + (Color.green(p.text) - Color.green(p.accent2)) * k).toInt(), (Color.blue(p.accent2) + (Color.blue(p.text) - Color.blue(p.accent2)) * k).toInt())
+        }
+        return c
+    }
     fun isLight(p: P) = lum(p.bgTop) > 0.4
     /** لون النص فوق الأزرار المتدرجة: الأعلى تباينًا مع متوسط لوني الزر بين لون الخلفية ولون النص. */
     fun onAccent(p: P): Int {

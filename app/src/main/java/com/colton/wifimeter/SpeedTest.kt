@@ -67,7 +67,7 @@ object SpeedTest {
         val conn = URL(url).openConnection() as HttpURLConnection
         conn.connectTimeout = 8000
         conn.readTimeout = 15000
-        conn.setRequestProperty("User-Agent", "COLTON/1.0")
+        conn.setRequestProperty("User-Agent", "COLTON/1.1")
         conn.setRequestProperty("Cache-Control", "no-store")
         return conn
     }
@@ -113,7 +113,7 @@ object SpeedTest {
         val conn = openConnection("$BASE/__up")
         conn.requestMethod = "POST"
         conn.doOutput = true
-        conn.setFixedLengthStreamingMode(UPLOAD_BYTES)
+        conn.setChunkedStreamingMode(64 * 1024)  // لا طول ثابت: الإيقاف المبكر عند بطء الاتصال لا يسبب استثناء
         conn.setRequestProperty("Content-Type", "application/octet-stream")
 
         var total = 0L

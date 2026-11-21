@@ -282,6 +282,7 @@ class SpeedScreen : Screen("اختبار السرعة") {
             var running = false
             lateinit var btn: Button
             fun phase(label: String, mbps: Float) { ring.small = label; ring.big = "%.1f".format(mbps); ring.fraction = (mbps / 200f).coerceIn(0f, 1f) }
+            var confirming = false
             fun go() {
                 if (running) return
                 running = true; btn.alpha = 0.7f; btn.text = "جاري الاختبار…"; valueOf(ping).text = "…"; valueOf(down).text = "—"; valueOf(up).text = "—"; ring.big = "…"; ring.small = "استجابة HTTP"; ring.fraction = 0f
@@ -302,7 +303,7 @@ class SpeedScreen : Screen("اختبار السرعة") {
             }
             btn = a.pill(p, "ابدأ الاختبار") {
                 if (running) return@pill
-                if (onWifi) go() else AlertDialog.Builder(a).setMessage("الجهاز غير متصل بالواي فاي. سيستهلك الاختبار من باقة الجوال نحو 200 ميجابايت تقديريًا. هل تريد المتابعة؟").setPositiveButton("متابعة") { _, _ -> go() }.setNegativeButton("إلغاء", null).show()
+                if (onWifi) go() else run { if (confirming) return@pill; confirming = true; AlertDialog.Builder(a).setMessage("الجهاز غير متصل بالواي فاي. سيستهلك الاختبار من باقة الجوال نحو 200 ميجابايت تقديريًا. هل تريد المتابعة؟").setPositiveButton("متابعة") { _, _ -> go() }.setNegativeButton("إلغاء", null).setOnDismissListener { confirming = false }.show() }
             }
             addView(btn); addView(last)
         }

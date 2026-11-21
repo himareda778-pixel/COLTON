@@ -37,9 +37,9 @@ fun Context.column(p: Theme.P, pad: Int = 16, card: Boolean = true): LinearLayou
 }
 
 fun Context.pill(p: Theme.P, label: String, filled: Boolean = true, onClick: () -> Unit): Button = Button(this).apply {
-    text = label; setTextColor(if (filled) Theme.onAccent(p) else p.text); isAllCaps = false
+    text = label; setTextColor(if (filled) Theme.button(p).label else p.text); isAllCaps = false
     setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f); typeface = Fonts.bold(this@pill)
-    background = (if (filled) GradientDrawable(GradientDrawable.Orientation.RIGHT_LEFT, intArrayOf(p.accent, p.accent2)) else GradientDrawable()).apply {
+    background = (if (filled) GradientDrawable(GradientDrawable.Orientation.RIGHT_LEFT, Theme.button(p).let { intArrayOf(it.from, it.to) }) else GradientDrawable()).apply {
         cornerRadius = dp(24).toFloat()
         if (!filled) { setColor(Theme.withAlpha(p.card, 150)); setStroke(dp(2), Theme.withAlpha(p.text, 150)) }
     }

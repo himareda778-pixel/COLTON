@@ -68,6 +68,19 @@ object Theme {
         if (worst(best) < 4.5) for (t in intArrayOf(Color.BLACK, Color.WHITE)) if (worst(t) > worst(best)) best = t
         return best
     }
+    /** ألوان تعبئة الزر المتدرج وألوان نصه: الأساس accent→accent2، ولو التباين أقل من 4.5 نغمّق طرفي الزر فقط (قيم السمة نفسها لا تتغير). */
+    class Btn(val from: Int, val to: Int, val label: Int)
+    fun button(p: P): Btn {
+        fun mix(c: Int, k: Float) = Color.rgb((Color.red(c) * (1 - k)).toInt(), (Color.green(c) * (1 - k)).toInt(), (Color.blue(c) * (1 - k)).toInt())
+        var k = 0f
+        while (true) {
+            val a = mix(p.accent, k); val b = mix(p.accent2, k)
+            fun worst(t: Int) = minOf(contrast(t, a), contrast(t, b))
+            val label = listOf(p.bgTop, p.text, Color.BLACK, Color.WHITE).maxByOrNull { worst(it) }!!
+            if (worst(label) >= 4.5 || k >= 0.7f) return Btn(a, b, label)
+            k += 0.05f
+        }
+    }
     fun cardBg(p: P, radius: Float, strokeAlpha: Boolean = true) = GradientDrawable().apply {
         setColor(p.card); cornerRadius = radius
         if (strokeAlpha) setStroke(2, (p.accent and 0x00FFFFFF) or 0x55000000)

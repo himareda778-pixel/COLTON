@@ -498,6 +498,15 @@ class MainActivity : AppCompatActivity() {
                 }
             })
         }
+        // أكمل الصف الأخير بخلايا فاضية بنفس العرض عشان الأعمدة تفضل متساوية
+        val lastRowCells = totalCells % 7
+        if (lastRowCells != 0 && row != null) {
+            for (i in lastRowCells until 7) {
+                row!!.addView(View(this).apply {
+                    layoutParams = LinearLayout.LayoutParams(0, dp(40), 1f)
+                })
+            }
+        }
     }
 
     /** فهرس أيام الشهر (نمط يوم) أو أسابيع الشهر (نمط أسبوع). */
@@ -720,8 +729,10 @@ class MainActivity : AppCompatActivity() {
                     }
                 })
             }
+            val ongoing = data.dayStart == UsageHistory.dayStartOf(System.currentTimeMillis()) &&
+                h == Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
             pill.addView(TextView(this).apply {
-                text = UsageHistory.hourRangeLabel(h)
+                text = if (ongoing) UsageHistory.hourRangeLabel(h) + " · جارية" else UsageHistory.hourRangeLabel(h)
                 textSize = 12f
                 setTextColor(
                     if (selected) Color.WHITE
@@ -778,6 +789,17 @@ class MainActivity : AppCompatActivity() {
         }
         header.addView(totalTv)
         card.addView(header)
+
+        val isOngoingHour = data.dayStart == UsageHistory.dayStartOf(System.currentTimeMillis()) &&
+            hour == Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+        if (isOngoingHour) {
+            card.addView(TextView(this).apply {
+                text = "الفترة دي لسه جارية - أرقامها لحد اللحظة دي وممكن تزيد."
+                textSize = 11.5f
+                setTextColor(p.accent2)
+                setPadding(0, dp(2), 0, dp(2))
+            })
+        }
 
         if (!recorded) {
             // صدق: مفيش تسجيل ≠ صفر

@@ -90,13 +90,28 @@ object NetStats {
      * يوم كامل. الإجمالي استعلام واحد من أول تسجيل لحد دلوقتي. كل ساعة = الفرق بين قراءتين تراكميتين،
      * فمجموع الساعات = إجمالي اليوم بالبايت بالظبط. الساعات اللي قبل أول تسجيل «غير متاح» مش صفر.
      */
+    /** مصدر القراءات: النظام الحقيقي افتراضياً، أو بيانات ثابتة في الاختبارات. */
+    interface Source { fun access(): Boolean; fun total(start: Long, end: Long): Long?; fun first(now: Long): Long?; fun span(start: Long, end: Long): Long? }
+    class SystemSource(private val ctx: Context) : Source {
+        override fun access() = hasAccess(ctx)
+        override fun total(start: Long, end: Long) = rawTotal(ctx, start, end)
+        override fun first(now: Long) = firstRecorded(ctx, now)
+        override fun span(start: Long, end: Long) = bucketSpan(ctx, start, end)
+    }
+
     fun day(ctx: Context, start: Long, now: Long = System.currentTimeMillis()): Day {
         val today = dayStart(now)
         if (start < today) synchronized(cache) { cache[start]?.let { return it } }
-        val access = hasAccess(ctx)
+        val d = compute(SystemSource(ctx), start, now, cached = true)
+        if (start < today && hasAccess(ctx)) synchronized(cache) { cache[start] = d }
+        return d
+    }
+
+    fun compute(src: Source, start: Long, now: Long, cached: Boolean = false): Day {
+        val access = src.access()
         val dayEnd = addDays(start, 1)
-        val first = if (!access) null else {
-            if (now - cachedFirstAt > 60_000) { cachedFirst = firstRecorded(ctx, now); cachedFirstAt = now }
+        val first = if (!access) null else if (!cached) src.first(now) else {
+            if (now - cachedFirstAt > 60_000) { cachedFirst = src.first(now); cachedFirstAt = now }
             cachedFirst
         }
         val bounds = ArrayList<Long>(); bounds.add(start)
@@ -115,7 +130,7 @@ object NetStats {
                     val from = maxOf(hs, first)
                     if (base == null) base = from
                     val upTo = minOf(he, now)
-                    val cum = rawTotal(ctx, base!!, upTo)
+                    val cum = src.total(base!!, upTo)
                     if (cum == null) Hour(hs, he, null, State.UNAVAILABLE) else {
                         val b = (cum - prev).coerceAtLeast(0L); prev = cum; total = cum
                         Hour(hs, he, b, if (he > now) State.CURRENT else State.RECORDED, partial = first > hs)
@@ -123,9 +138,6 @@ object NetStats {
                 }
             })
         }
-        val gran = if (access && base != null) bucketSpan(ctx, base!!, minOf(dayEnd, now)) else null
-        val d = Day(start, hours, total, gran)
-        if (start < today && access) synchronized(cache) { cache[start] = d }
-        return d
+        return Day(start, hours, total, if (access && base != null) src.span(base!!, minOf(dayEnd, now)) else null)
     }
 }

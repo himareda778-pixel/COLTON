@@ -132,7 +132,7 @@ class UsageScreen : Screen("الاستهلاك") {
         days.forEach { day ->
             val tv = a.text("${Fmt.dayNum(day)}\n…", 14f, p.text, true, gravity = Gravity.CENTER).apply {
                 setPadding(0, a.dp(8), 0, a.dp(8)); background = Theme.cardBg(p, a.dp(12).toFloat(), false); setLineSpacing(0f, 0.95f)
-                isClickable = true; setOnClickListener { a.openUsageDay(day) }
+                isClickable = true; setOnClickListener { a.openUsageDay(day) }; pressable()
             }
             cells[day] = tv
             grid.addView(tv, GridLayout.LayoutParams().apply { width = cellW - a.dp(4); height = a.dp(64); setMargins(a.dp(2), a.dp(2), a.dp(2), a.dp(2)) })
@@ -316,7 +316,7 @@ class SettingsScreen : Screen("الإعدادات") {
             Theme.families.map { Theme.variant(it, dm) }.forEach { t ->
                 g.addView(a.text(t.name, 14f, t.text, true, Gravity.CENTER).apply {
                     background = Theme.swatch(t).also { it.cornerRadius = a.dp(14).toFloat(); it.setStroke(if (t.family == p.family) a.dp(3) else a.dp(1), if (t.family == p.family) t.accent2 else t.accent) }
-                    setOnClickListener { Theme.setFamily(a, t.family); a.recreate() }
+                    setOnClickListener { Theme.setFamily(a, t.family); a.recreate() }; pressable()
                 }, GridLayout.LayoutParams().apply { width = w - a.dp(8); height = a.dp(64); setMargins(a.dp(4), a.dp(4), a.dp(4), a.dp(4)) })
             }
             addView(g)
@@ -345,7 +345,7 @@ class SettingsScreen : Screen("الإعدادات") {
             addView(a.row(p, "صلاحية بيانات الاستخدام", if (NetStats.hasAccess(a)) "مفعّلة" else "غير مفعّلة"))
             addView(a.pill(p, "فتح إعدادات الصلاحية", filled = false) { a.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) })
             addView(a.pill(p, "قراءات اليوم من النظام", filled = false) { a.push(VerifyScreen()) })
-            addView(a.text("COLTON 1.1", 13f, p.dim, gravity = Gravity.CENTER).apply { setPadding(0, a.dp(14), 0, 0) })
+            addView(a.text("COLTON 1.2", 13f, p.dim, gravity = Gravity.CENTER).apply { setPadding(0, a.dp(14), 0, 0) })
         }
     }
 }

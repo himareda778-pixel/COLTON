@@ -67,7 +67,7 @@ object SpeedTest {
         val conn = URL(url).openConnection() as HttpURLConnection
         conn.connectTimeout = 8000
         conn.readTimeout = 15000
-        conn.setRequestProperty("User-Agent", "COLTON/1.1")
+        conn.setRequestProperty("User-Agent", "COLTON/1.2")
         conn.setRequestProperty("Cache-Control", "no-store")
         return conn
     }

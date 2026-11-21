@@ -31,6 +31,17 @@ class AppFlowTest {
         a.pop(); a.pop(); a.pop(); settle()
     }
 
+    @Test fun drilledInScreenSurvivesModeToggle() {
+        fun has(v: android.view.View, txt: String): Boolean = (v is android.widget.TextView && v.text.toString() == txt) || (v is android.view.ViewGroup && (0 until v.childCount).any { has(v.getChildAt(it), txt) })
+        val c = Robolectric.buildActivity(MainActivity::class.java).setup(); settle()
+        val a = c.get()
+        a.openUsageDay(NetStats.dayStart(System.currentTimeMillis())); settle()
+        assertTrue(has(a.window.decorView, "تفاصيل اليوم"))
+        Theme.setDarkMode(a, !Theme.isDarkMode(a))
+        val a2 = c.recreate().get(); settle()
+        assertTrue("detail kept after recreate", has(a2.window.decorView, "تفاصيل اليوم"))
+    }
+
     @Test fun themesAllApply() {
         val ctx: Context = org.robolectric.RuntimeEnvironment.getApplication()
         Theme.all.forEach { Theme.set(ctx, it.id); Robolectric.buildActivity(MainActivity::class.java).setup(); settle() }

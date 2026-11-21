@@ -13,6 +13,7 @@ import androidx.appcompat.app.AppCompatActivity
 import com.google.android.material.bottomnavigation.BottomNavigationView
 
 class MainActivity : AppCompatActivity() {
+    companion object { /** يحفظ مكدس الشاشات عبر إعادة إنشاء النشاط (تبديل الوضع/السمة) داخل نفس العملية */ private var keptStacks: List<List<Screen>>? = null }
     private val stacks = List(4) { ArrayList<Screen>() }
     private var tab = 0
     private lateinit var content: FrameLayout
@@ -26,7 +27,9 @@ class MainActivity : AppCompatActivity() {
         p = Theme.current(this)
         window.statusBarColor = p.bgTop; window.navigationBarColor = p.bgBottom
         if (Theme.isLight(p)) { var f = window.decorView.systemUiVisibility or android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR; if (android.os.Build.VERSION.SDK_INT >= 26) f = f or android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR; window.decorView.systemUiVisibility = f }
-        stacks[0].add(HomeScreen()); stacks[1].add(UsageScreen()); stacks[2].add(SpeedScreen()); stacks[3].add(SettingsScreen())
+        val kept = keptStacks
+        if (savedInstanceState != null && kept != null && kept.size == 4 && kept.all { it.isNotEmpty() }) kept.forEachIndexed { i, l -> stacks[i].addAll(l) }
+        else { stacks[0].add(HomeScreen()); stacks[1].add(UsageScreen()); stacks[2].add(SpeedScreen()); stacks[3].add(SettingsScreen()) }
         tab = savedInstanceState?.getInt("tab") ?: 0
 
         val root = FrameLayout(this).apply { background = Theme.background(p); layoutDirection = View.LAYOUT_DIRECTION_RTL }
@@ -34,14 +37,14 @@ class MainActivity : AppCompatActivity() {
         if (p.family == "vice") root.addView(android.widget.ImageView(this).apply { setImageResource(R.drawable.bg_palms); alpha = 0.16f; scaleType = android.widget.ImageView.ScaleType.CENTER_CROP }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; fitsSystemWindows = true }
         val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; layoutDirection = View.LAYOUT_DIRECTION_RTL; setPadding(dp(8), dp(6), dp(8), dp(6)) }
-        back = text("›", 30f, p.accent2, true, Gravity.CENTER).apply { setOnClickListener { pop() }; contentDescription = "رجوع" }
+        back = text("›", 30f, p.accent2, true, Gravity.CENTER).apply { setOnClickListener { pop() }; pressable(); contentDescription = "رجوع" }
         bar.addView(back, LinearLayout.LayoutParams(dp(48), dp(48)))
         title = text("", 20f, p.text, true)
         bar.addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         val dk = Theme.isDarkMode(this)
         bar.addView(text(if (dk) "☀" else "☾", 24f, p.accent2, true, Gravity.CENTER).apply {
             contentDescription = if (dk) "التبديل إلى الوضع الفاتح" else "التبديل إلى الوضع الداكن"
-            setOnClickListener { Theme.setDarkMode(this@MainActivity, !dk); recreate() }
+            pressable(); setOnClickListener { Theme.setDarkMode(this@MainActivity, !dk); recreate() }
         }, LinearLayout.LayoutParams(dp(48), dp(48)))
         col.addView(bar)
         content = FrameLayout(this)
@@ -68,7 +71,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun tint() = ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(p.accent2, p.dim))
-    override fun onSaveInstanceState(o: Bundle) { super.onSaveInstanceState(o); o.putInt("tab", tab) }
+    override fun onSaveInstanceState(o: Bundle) { super.onSaveInstanceState(o); o.putInt("tab", tab); keptStacks = stacks.map { ArrayList(it) } }
     override fun onResume() { super.onResume(); NetStats.clearCache(); show() }
 
     private fun switchTab(i: Int) { if (i != tab) { tab = i; show() } }
@@ -85,6 +88,8 @@ class MainActivity : AppCompatActivity() {
     private fun show() {
         val s = stacks[tab].last()
         title.text = s.title
+        if (s.title == "COLTON") { title.typeface = androidx.core.content.res.ResourcesCompat.getFont(this, R.font.rye); title.letterSpacing = 0.08f; title.textSize = 24f }
+        else { title.typeface = android.graphics.Typeface.DEFAULT_BOLD; title.letterSpacing = 0f; title.textSize = 20f }
         back.visibility = if (stacks[tab].size > 1) View.VISIBLE else View.INVISIBLE
         content.removeAllViews()
         val v = s.view(this)

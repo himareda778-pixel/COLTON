@@ -39,7 +39,7 @@ fun Context.pill(p: Theme.P, label: String, filled: Boolean = true, onClick: () 
     }
     minHeight = dp(48); minimumHeight = dp(48)
     layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 0, 0, dp(8)) }
-    setOnClickListener { onClick() }
+    setOnClickListener { onClick() }; pressable()
 }
 
 fun Context.row(p: Theme.P, left: String, right: String, onClick: (() -> Unit)? = null): LinearLayout = LinearLayout(this).apply {
@@ -49,7 +49,7 @@ fun Context.row(p: Theme.P, left: String, right: String, onClick: (() -> Unit)? 
     layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 0, 0, dp(10)) }
     addView(text(left, 16f, p.text).apply { layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f) })
     addView(text(right, 16f, p.accent2, true))
-    if (onClick != null) { isClickable = true; isFocusable = true; setOnClickListener { onClick() } }
+    if (onClick != null) { isClickable = true; isFocusable = true; setOnClickListener { onClick() }; pressable() }
 }
 
 fun Context.hourRow(p: Theme.P, left: String, right: String, fraction: Float, onClick: () -> Unit): LinearLayout = LinearLayout(this).apply {
@@ -70,4 +70,16 @@ fun Context.hourRow(p: Theme.P, left: String, right: String, fraction: Float, on
         }
     }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(5)).apply { topMargin = dp(8) })
     isClickable = true; isFocusable = true; setOnClickListener { onClick() }
+}
+
+/** حركة ضغط: ينكمش العنصر قليلًا عند اللمس ويعود عند الرفع. لا تمنع النقر. */
+@android.annotation.SuppressLint("ClickableViewAccessibility")
+fun View.pressable() {
+    setOnTouchListener { v, e ->
+        if (Theme.animations(v.context)) when (e.actionMasked) {
+            android.view.MotionEvent.ACTION_DOWN -> v.animate().scaleX(0.95f).scaleY(0.95f).setDuration(90).start()
+            android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> v.animate().scaleX(1f).scaleY(1f).setDuration(140).start()
+        }
+        false
+    }
 }

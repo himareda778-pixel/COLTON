@@ -560,12 +560,21 @@
                                     android:orientation="vertical">
 
                                     <TextView
+                                        android:id="@+id/tvAppsHeader"
                                         android:layout_width="wrap_content"
                                         android:layout_height="wrap_content"
                                         android:text="@string/usage_apps_header"
                                         android:textColor="@color/sea_text"
                                         android:textSize="15sp"
                                         android:textStyle="bold" />
+
+                                    <TextView
+                                        android:id="@+id/tvAppsSub"
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:layout_marginTop="2dp"
+                                        android:textColor="@color/sea_text_dim"
+                                        android:textSize="11.5sp" />
 
                                     <LinearLayout
                                         android:layout_width="match_parent"
@@ -590,21 +599,14 @@
                                             android:textSize="11sp" />
 
                                         <TextView
-                                            android:layout_width="82dp"
+                                            android:layout_width="96dp"
                                             android:layout_height="wrap_content"
                                             android:text="@string/usage_col_bytes"
                                             android:textColor="@color/sea_text_dim"
                                             android:textSize="11sp"
                                             android:gravity="center" />
 
-                                        <TextView
-                                            android:layout_width="86dp"
-                                            android:layout_height="wrap_content"
-                                            android:text="@string/usage_col_last"
-                                            android:textColor="@color/sea_text_dim"
-                                            android:textSize="11sp"
-                                            android:gravity="end" />
-                                    </LinearLayout>
+</LinearLayout>
 
                                     <View
                                         android:layout_width="match_parent"

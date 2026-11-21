@@ -45,7 +45,6 @@
     <string name="usage_days_hint">دوس على أي يوم عشان تشوف تفاصيله بالساعة.</string>
     <string name="usage_apps_header">إجمالي التطبيقات في الفترة دي</string>
     <string name="usage_col_app">التطبيق</string>
-    <string name="usage_col_last">آخر استخدام</string>
     <string name="usage_loading">بنقرا البيانات من النظام…</string>
     <string name="usage_empty">مفيش بيانات استهلاك متاحة للفترة دي - يا مفيش استهلاك اتسجل، يا النظام مش محتفظ بسجلاتها.</string>
     <string name="usage_no_data">البيانات غير متاحة للفترة دي - يا مفيش استهلاك اتسجل، يا النظام مش محتفظ بسجلاتها (مدة الاحتفاظ بتختلف من موبايل للتاني).</string>

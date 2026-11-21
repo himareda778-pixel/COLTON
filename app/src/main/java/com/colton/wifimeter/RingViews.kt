@@ -8,6 +8,7 @@ import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.RectF
 import android.graphics.Shader
+import android.graphics.SweepGradient
 import android.graphics.drawable.Drawable
 import android.util.AttributeSet
 import android.view.MotionEvent
@@ -134,7 +135,7 @@ class GradientStrokeDrawable(
  */
 class DayRingView @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) : View(context, attrs) {
 
-    data class Slice(val hour: Int, val bytes: Long, val color: Int)
+    data class Slice(val key: Int, val bytes: Long, val color: Int)
 
     var slices: List<Slice> = emptyList()
         set(value) {
@@ -170,6 +171,91 @@ class DayRingView @JvmOverloads constructor(context: Context, attrs: AttributeSe
         style = Paint.Style.STROKE
     }
     private val oval = RectF()
+
+    /**
+     * سريان زخرفي حوالين الحلقة من أول القوس لآخره بنفس ألوانها (0..1).
+     * مجرد حركة شكلية: مش بتمثل سرعة نت لحظية ولا بتغير أي رقم.
+     */
+    var flowPhase: Float = -1f
+        set(value) {
+            field = value
+            invalidate()
+        }
+    private var flowAnimator: android.animation.ValueAnimator? = null
+    private val flowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.BUTT
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        if (flowAnimator == null) {
+            flowAnimator = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = 5200L
+                repeatCount = android.animation.ValueAnimator.INFINITE
+                interpolator = android.view.animation.LinearInterpolator()
+                addUpdateListener { flowPhase = it.animatedValue as Float }
+                start()
+            }
+        }
+    }
+
+    override fun onDetachedFromWindow() {
+        flowAnimator?.cancel()
+        flowAnimator = null
+        super.onDetachedFromWindow()
+    }
+
+    private fun lighten(c: Int, t: Float): Int {
+        val r = (android.graphics.Color.red(c) + (255 - android.graphics.Color.red(c)) * t).toInt()
+        val g = (android.graphics.Color.green(c) + (255 - android.graphics.Color.green(c)) * t).toInt()
+        val b = (android.graphics.Color.blue(c) + (255 - android.graphics.Color.blue(c)) * t).toInt()
+        return android.graphics.Color.rgb(r, g, b)
+    }
+
+    /** ذيل لامع بيمشي فوق الأقواس من البداية للنهاية: ألوان القوس نفسه فاتحة، بتتلاشى للخلف. */
+    private fun drawFlow(canvas: Canvas) {
+        if (flowPhase < 0f || angles.isEmpty()) return
+        // يبدأ من أول أول قوس وينتهي عند نهاية آخر قوس، وبعدين يعيد
+        val firstIdx = slices.indices.firstOrNull { angles[it * 2 + 1] > 0f } ?: return
+        val lastIdx = slices.indices.lastOrNull { angles[it * 2 + 1] > 0f } ?: return
+        val from = angles[firstIdx * 2]
+        val to = angles[lastIdx * 2] + angles[lastIdx * 2 + 1]
+        val span = to - from
+        val tail = 55f
+        val head = from + (span + tail) * flowPhase
+        fun norm(a: Float): Float = (((a % 360f) + 360f) % 360f)
+        val p0 = norm(head - tail) / 360f
+        val p1 = norm(head) / 360f
+        val eps = 0.0008f
+        val cx = oval.centerX()
+        val cy = oval.centerY()
+        slices.forEachIndexed { i, s ->
+            val sweep = angles[i * 2 + 1]
+            if (sweep <= 0f) return@forEachIndexed
+            val dim = if (selectedHour >= 0 && s.key != selectedHour) 0.35f else 1f
+            val full = (android.graphics.Color.argb((210f * dim).toInt(), 0, 0, 0) and 0xFF000000.toInt()) or
+                (lighten(s.color, 0.55f) and 0x00FFFFFF)
+            val clear = full and 0x00FFFFFF
+            val colors: IntArray
+            val pos: FloatArray
+            if (p0 < p1) {
+                colors = intArrayOf(clear, clear, full, clear, clear)
+                pos = floatArrayOf(0f, p0, p1, minOf(p1 + eps, 1f), 1f)
+            } else {
+                // الذيل بيعدّي على خط الصفر: جزء في آخر الدايرة وجزء في أولها
+                val t0 = (360f - norm(head - tail)) / tail
+                val tailAtZero = ((full ushr 24) * t0).toInt().coerceIn(0, 255)
+                val atZero = (tailAtZero shl 24) or (clear and 0x00FFFFFF)
+                colors = intArrayOf(atZero, full, clear, clear, atZero)
+                pos = floatArrayOf(0f, p1, minOf(p1 + eps, p0), p0, 1f)
+            }
+            flowPaint.shader = SweepGradient(cx, cy, colors, pos)
+            flowPaint.strokeWidth = (if (s.key == selectedHour) selStroke else baseStroke) * 0.6f
+            canvas.drawArc(oval, angles[i * 2], sweep, false, flowPaint)
+        }
+        flowPaint.shader = null
+    }
 
     // زاوية البداية والمسح لكل شريحة (من فوق، مع عقارب الساعة)
     private var angles: FloatArray = FloatArray(0)
@@ -219,7 +305,7 @@ class DayRingView @JvmOverloads constructor(context: Context, attrs: AttributeSe
             val sweep = angles.getOrElse(i * 2 + 1) { 0f }
             if (sweep <= 0f) return@forEachIndexed
             val start = angles[i * 2]
-            val isSel = s.hour == selectedHour
+            val isSel = s.key == selectedHour
             val (x1, y1) = pointAt(cx, cy, r, start)
             val (x2, y2) = pointAt(cx, cy, r, start + sweep)
             val nextColor = slices.getOrNull(i + 1)?.color ?: s.color
@@ -236,6 +322,7 @@ class DayRingView @JvmOverloads constructor(context: Context, attrs: AttributeSe
         }
         arcPaint.shader = null
         arcPaint.alpha = 255
+        drawFlow(canvas)
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
@@ -259,7 +346,7 @@ class DayRingView @JvmOverloads constructor(context: Context, attrs: AttributeSe
             val end = start + sweep
             val hit = if (end <= 360f) deg in start..end else deg >= start || deg <= end - 360f
             if (hit) {
-                onSliceClick?.invoke(s.hour)
+                onSliceClick?.invoke(s.key)
                 return true
             }
         }

@@ -109,4 +109,36 @@ class UsageSlotsTest {
         assertEquals(w.total, w.apps.sumOf { it.bytes })
         assertEquals(150 * MB, w.apps.first { it.app.uid == 1 }.bytes)
     }
+
+    @Test fun sanitizeDropsTaggedAndAvoidsAllPlusBreakdownDoubleCount() {
+        val a = UsageHistory.Row(1, day, day + H, 100 * MB)                              // صف مجمّع عادي
+        val tagged = UsageHistory.Row(1, day, day + H, 40 * MB, tag = 0x1234)            // وسم: مش بيتحسب تاني
+        val partA = UsageHistory.Row(2, day, day + H, 30 * MB, isAll = false)            // تفصيل بدون مجمّع: يتجمع
+        val partB = UsageHistory.Row(2, day, day + H, 20 * MB, isAll = false)
+        val allP = UsageHistory.Row(3, day, day + H, 50 * MB)                            // مجمّع + تفصيل لنفس UID: المجمّع بس
+        val brk = UsageHistory.Row(3, day, day + H, 50 * MB, isAll = false)
+        val clean = UsageHistory.sanitize(listOf(a, tagged, partA, partB, allP, brk))
+        val slot = UsageHistory.buildSlots(day, day + D, clean).first { it.recorded }
+        assertEquals(100 * MB, slot.appBytes[1])
+        assertEquals(50 * MB, slot.appBytes[2])
+        assertEquals(50 * MB, slot.appBytes[3])
+        assertEquals(200 * MB, slot.bytes)
+    }
+
+    @Test fun datedRangeShowsBothDatesWithYear() {
+        val s = UsageHistory.datedRange(day - 2 * H, day + H)
+        assertTrue(s, s.contains("19/11/2026") && s.contains("20/11/2026"))
+        val ny = Calendar.getInstance().apply { set(2026, Calendar.DECEMBER, 31, 23, 0, 0) }.timeInMillis
+        val t = UsageHistory.datedRange(ny, ny + 2 * H)
+        assertTrue(t, t.contains("31/12/2026") && t.contains("1/1/2027"))
+    }
+
+    @Test fun ongoingSlotKeepsFullRangeAndCoverageIsNotFullDay() {
+        val now = day + (9.5 * H).toLong()
+        val d = UsageHistory.DayData(day, UsageHistory.buildSlots(day, now, listOf(r(1, 8.0, 9.0, 5), r(1, 9.0, 10.0, 7))), emptyList())
+        assertEquals(day + 10 * H, d.rangeEnd)
+        assertTrue(d.hasOngoing)
+        assertEquals(8, d.gapHours)
+        assertEquals(day + 8 * H, d.rangeStart)
+    }
 }

@@ -34,7 +34,21 @@ object UsageHistory {
     )
 
     /** صف خام من النظام: UID + مدى فترته الأصلي + بايتاته. بتيجي كلها من استعلام واحد فمفيش مطابقة حدود بين استعلامين. */
-    data class Row(val uid: Int, val start: Long, val end: Long, val bytes: Long)
+    data class Row(
+        val uid: Int, val start: Long, val end: Long, val bytes: Long,
+        val tag: Int = 0,            // TAG_NONE = 0
+        val isAll: Boolean = true    // الحالة/الميتر/الرومنج كلها «ALL» (صف مجمّع مش جزء من تفصيل)
+    )
+
+    /**
+     * حماية من العد المزدوج: صفوف الوسوم (tag != 0) بتتشال، ولو لنفس (UID، المدى) في صف مجمّع (ALL) وصفوف تفصيل
+     * بنستخدم المجمّع بس. الحالة العادية (صف واحد لكل UID/مدى، ALL) بتعدّي زي ما هي.
+     */
+    fun sanitize(rows: List<Row>): List<Row> {
+        val untagged = rows.filter { it.tag == 0 }
+        val keysWithAll = untagged.filter { it.isAll }.map { Triple(it.uid, it.start, it.end) }.toHashSet()
+        return untagged.filter { it.isAll || Triple(it.uid, it.start, it.end) !in keysWithAll }
+    }
 
     /**
      * خانة زمنية في اليوم: فترة تسجيل فعلية من النظام بمداها الأصلي، أو ساعة النظام مش محتفظ بتسجيلها.
@@ -68,7 +82,9 @@ object UsageHistory {
         fun appTotal(uid: Int): Long = slots.filter { it.inDay }.sumOf { it.appBytes[uid] ?: 0L }
         /** المدى الفعلي لفترات اليوم الكاملة المحسوبة (محدود بالآن). */
         val rangeStart: Long? get() = slots.firstOrNull { it.inDay }?.start
-        val rangeEnd: Long? get() = slots.lastOrNull { it.inDay }?.displayEnd
+        val rangeEnd: Long? get() = slots.lastOrNull { it.inDay }?.end
+        val gapHours: Int get() = slots.count { !it.recorded }
+        val hasOngoing: Boolean get() = slots.any { it.inDay && it.ongoing }
         fun appRows(): List<Pair<AppInfo, Long>> =
             apps.map { it to appTotal(it.uid) }.filter { it.second > 0L }.sortedByDescending { it.second }
     }
@@ -225,6 +241,15 @@ object UsageHistory {
         if (dayStartOf(millis) == refDayStart) minuteLabel(millis)
         else "${minuteLabel(millis)} (${shortDate(millis)})"
 
+    /** «10:00 م (19/11/2026)»: تاريخ كامل بالسنة على الطرف، للفترات اللي بتعدي حد يوم. */
+    fun fullStamp(millis: Long): String {
+        val cal = Calendar.getInstance().apply { timeInMillis = millis }
+        return "${minuteLabel(millis)} (${cal.get(Calendar.DAY_OF_MONTH)}/${cal.get(Calendar.MONTH) + 1}/${cal.get(Calendar.YEAR)})"
+    }
+
+    /** «من 10:00 م (19/11/2026) لـ 1:00 ص (20/11/2026)» */
+    fun datedRange(start: Long, end: Long): String = "من ${fullStamp(start)} لـ ${fullStamp(end)}"
+
     /** «من 12:00 ص لـ 9:10 ص» (مع التاريخ لو الطرف خارج اليوم). */
     fun explicitRange(start: Long, end: Long, refDayStart: Long): String =
         "من ${stampLabel(start, refDayStart)} لـ ${stampLabel(end, refDayStart)}"
@@ -325,7 +350,11 @@ object UsageHistory {
         try {
             while (stats.hasNextBucket()) {
                 stats.getNextBucket(bucket)
-                list.add(Row(bucket.uid, bucket.startTimeStamp, bucket.endTimeStamp, bucket.rxBytes + bucket.txBytes))
+                val all = bucket.state == NetworkStats.Bucket.STATE_ALL &&
+                    bucket.metered == NetworkStats.Bucket.METERED_ALL &&
+                    bucket.roaming == NetworkStats.Bucket.ROAMING_ALL
+                list.add(Row(bucket.uid, bucket.startTimeStamp, bucket.endTimeStamp,
+                    bucket.rxBytes + bucket.txBytes, bucket.tag, all))
             }
         } finally { stats.close() }
         return list
@@ -344,7 +373,7 @@ object UsageHistory {
         try {
             rows = readRows(nsm, dayStart - DAY_MILLIS, dayStart + 2 * DAY_MILLIS)
         } catch (e: SecurityException) { throw e } catch (e: Exception) { /* غير متاحة، مش صفر */ }
-        val slots = buildSlots(dayStart, now, rows)
+        val slots = buildSlots(dayStart, now, sanitize(rows))
         val uids = slots.flatMap { it.appBytes.keys }.toSortedSet()
         return DayData(dayStart, slots, resolveUids(context, uids))
     }
@@ -357,7 +386,7 @@ object UsageHistory {
         try {
             rows = readRows(nsm, weekStart - DAY_MILLIS, weekEndExclusive + DAY_MILLIS)
         } catch (e: SecurityException) { throw e } catch (e: Exception) { }
-        return buildWeek(weekStart, weekEndExclusive, now, rows) { uids -> resolveUids(context, uids) }
+        return buildWeek(weekStart, weekEndExclusive, now, sanitize(rows)) { uids -> resolveUids(context, uids) }
     }
 
     fun buildWeek(

@@ -610,13 +610,12 @@ class MainActivity : AppCompatActivity() {
     /** نص فقاعة/عنوان خانة: ساعة كاملة بتتكتب «من 9 لـ 10 ص»، وأي مدى تاني بيتكتب بدقائقه الفعلية. */
     private fun slotLabel(s: UsageHistory.Slot): String {
         if (s.crossesDay) {
-            val ref = UsageHistory.dayStartOf(maxOf(s.start, selectedDayStart))
-            return UsageHistory.explicitRange(s.start, s.displayEnd, ref) + " · تعبر الحد"
+            return UsageHistory.datedRange(s.start, s.end) + " · تعبر الحد"
         }
         val cal = Calendar.getInstance().apply { timeInMillis = s.start }
         val aligned = cal.get(Calendar.MINUTE) == 0 && s.end - s.start == 3_600_000L
         return if (aligned) UsageHistory.hourRangeLabel(cal.get(Calendar.HOUR_OF_DAY))
-        else "من ${UsageHistory.minuteLabel(s.start)} لـ ${UsageHistory.minuteLabel(s.displayEnd)}"
+        else "من ${UsageHistory.minuteLabel(s.start)} لـ ${UsageHistory.minuteLabel(s.end)}"
     }
 
     private fun slotColors(data: UsageHistory.DayData): Map<Int, Int> {
@@ -651,7 +650,7 @@ class MainActivity : AppCompatActivity() {
         // صفر من غير تسجيل ≠ صفر مؤكد.
         tvRingTotal.text = if (data.hasData) formatBytes(data.total) else "—"
         tvRingSub.text = if (recordedIdx.isEmpty()) "مفيش فترات مسجلة"
-        else "إجمالي اليوم · ${recordedIdx.size} فترات مسجلة" +
+        else "إجمالي التطبيقات المسجلة · ${recordedIdx.size} فترات" +
             (if (data.hasOverlap) " · فترات متداخلة" else "")
 
         val peak = data.slots.filter { it.inDay }.maxByOrNull { it.bytes }
@@ -770,7 +769,8 @@ class MainActivity : AppCompatActivity() {
             gravity = Gravity.CENTER_VERTICAL
         }
         header.addView(TextView(this).apply {
-            text = UsageHistory.explicitRange(slot.start, slot.displayEnd, data.dayStart)
+            text = if (slot.crossesDay) UsageHistory.datedRange(slot.start, slot.end)
+            else UsageHistory.explicitRange(slot.start, slot.end, data.dayStart)
             textSize = 15f
             setTypeface(typeface, android.graphics.Typeface.BOLD)
             setTextColor(p.text)
@@ -791,7 +791,7 @@ class MainActivity : AppCompatActivity() {
             setPadding(0, dp(top), 0, dp(2))
         })
 
-        if (slot.ongoing) note("الفترة دي لسه جارية - أرقامها لحد آخر تسجيل للنظام وممكن تزيد.", p.accent2)
+        if (slot.ongoing) note("الفترة دي جارية. المدى المعروض هو مدى الفترة الكاملة، والأرقام مسجلة لحد آخر تحديث للنظام وممكن تزيد وتتأخر عن اللحظة الحالية.", p.accent2)
 
         if (!slot.recorded) {
             note(getString(R.string.usage_no_record_hour), p.textDim, 8)
@@ -899,9 +899,12 @@ class MainActivity : AppCompatActivity() {
         val rs = data.rangeStart
         val re = data.rangeEnd
         tvAppsHeader.text = if (rs != null && re != null)
-            "استهلاك التطبيقات " + UsageHistory.explicitRange(rs, re, data.dayStart)
+            "التغطية المسجلة " + UsageHistory.explicitRange(rs, re, data.dayStart)
         else getString(R.string.usage_apps_header)
-        tvAppsSub.text = "كل رقم هو اللي التطبيق استهلكه في فترات النظام الكاملة جوه المدى ده فقط. الفترات اللي بتعدي حد اليوم مش محسوبة هنا."
+        tvAppsSub.text = "كل رقم هو اللي التطبيق استهلكه في فترات النظام المسجلة جوه المدى ده فقط (مش بالضرورة اليوم كله)." +
+            (if (data.gapHours > 0) " فيه ${data.gapHours} ساعة من غير تسجيل، مش داخلة." else "") +
+            (if (data.hasOngoing) " آخر فترة جارية: محسوبة لحد آخر تحديث للنظام." else "") +
+            " الفترات اللي بتعدي حد اليوم مش محسوبة هنا."
         val rows = data.appRows()
         if (rows.isEmpty()) {
             tvUsageStatus.text = getString(R.string.usage_empty)
@@ -978,10 +981,11 @@ class MainActivity : AppCompatActivity() {
         }
 
         appRowsContainer.removeAllViews()
-        tvAppsHeader.text = "استهلاك التطبيقات " +
+        tvAppsHeader.text = "نافذة الأسبوع " +
             UsageHistory.explicitRange(data.weekStart, data.rangeEnd, -1L)
         tvAppsSub.text = "كل رقم هو اللي التطبيق استهلكه في فترات النظام الكاملة جوه المدى ده فقط." +
-            (if (data.crossDayBytes > 0L) " فيها ${formatBytes(data.crossDayBytes)} من فترات بتعدي منتصف الليل (مش تابعة ليوم بعينه)." else "")
+            (if (data.crossDayBytes > 0L) " فيها ${formatBytes(data.crossDayBytes)} من فترات بتعدي منتصف الليل (مش تابعة ليوم بعينه)." else "") +
+            " الفترة الجارية (لو في) محسوبة لحد آخر تحديث للنظام."
         if (data.apps.isEmpty()) {
             tvUsageStatus.text = getString(R.string.usage_empty)
         } else {

@@ -273,9 +273,9 @@ class SpeedScreen : Screen("اختبار السرعة") {
             val prefs = a.getSharedPreferences("colton", Context.MODE_PRIVATE)
             val ring = RingView(a, p, Theme.animations(a)).apply { big = "—"; small = "جاهز" }
             addView(ring, LinearLayout.LayoutParams(a.dp(220), a.dp(220)).apply { gravity = Gravity.CENTER_HORIZONTAL; setMargins(0, a.dp(8), 0, a.dp(8)) })
-            val status = a.text(if (onWifi) "الجهاز متصل بالواي فاي. قد يستهلك الاختبار حتى نحو 190 ميجابايت على الخطوط السريعة." else "الجهاز غير متصل بالواي فاي، وسيستهلك الاختبار من باقة الجوال.", 15f, p.dim, gravity = Gravity.CENTER)
+            val status = a.text(if (onWifi) "الجهاز متصل بالواي فاي. قد يستهلك الاختبار حتى نحو 200 ميجابايت على الخطوط السريعة." else "الجهاز غير متصل بالواي فاي، وسيستهلك الاختبار من باقة الجوال.", 15f, p.dim, gravity = Gravity.CENTER)
             addView(status.apply { setPadding(0, 0, 0, a.dp(10)) })
-            val ping = a.row(p, "زمن الاستجابة", "—"); val down = a.row(p, "التنزيل", "—"); val up = a.row(p, "الرفع", "—")
+            val ping = a.row(p, "أقل زمن استجابة HTTP", "—"); val down = a.row(p, "التنزيل", "—"); val up = a.row(p, "الرفع", "—")
             addView(ping); addView(down); addView(up)
             val last = a.text(prefs.getString("last_speed", null)?.let { "آخر اختبار أُجري: $it" } ?: "لم يُجرَ أي اختبار بعد", 14f, p.dim, gravity = Gravity.CENTER)
             fun valueOf(r: LinearLayout) = r.getChildAt(1) as TextView
@@ -283,7 +283,7 @@ class SpeedScreen : Screen("اختبار السرعة") {
             lateinit var btn: Button
             fun phase(label: String, mbps: Float) { ring.small = label; ring.big = "%.1f".format(mbps); ring.fraction = (mbps / 200f).coerceIn(0f, 1f) }
             fun go() {
-                running = true; btn.text = "جاري الاختبار…"; valueOf(ping).text = "…"; valueOf(down).text = "—"; valueOf(up).text = "—"; ring.big = "…"; ring.small = "زمن الاستجابة"; ring.fraction = 0f
+                running = true; btn.text = "جاري الاختبار…"; valueOf(ping).text = "…"; valueOf(down).text = "—"; valueOf(up).text = "—"; ring.big = "…"; ring.small = "استجابة HTTP"; ring.fraction = 0f
                 SpeedTest.run(a.lifecycleScope, object : SpeedTest.Listener {
                     override fun onPing(ms: Long) { valueOf(ping).text = "$ms مللي ثانية"; ring.small = "تنزيل (ميغابت/ث)" }
                     override fun onDownloadProgress(mbps: Float) { valueOf(down).text = "%.1f ميغابت/ث".format(mbps); phase("تنزيل (ميغابت/ث)", mbps) }

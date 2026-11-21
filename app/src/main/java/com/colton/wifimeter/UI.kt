@@ -11,6 +11,12 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.*
 
+/** الخط الرسمي للتطبيق: IBM Plex Sans Arabic (ترخيص SIL OFL 1.1)، عادي وغامق. */
+object Fonts {
+    fun regular(c: Context): Typeface = c.resources.getFont(R.font.plex_regular)
+    fun bold(c: Context): Typeface = c.resources.getFont(R.font.plex_bold)
+}
+
 val mainHandler = Handler(Looper.getMainLooper())
 fun bg(work: () -> Unit) { Thread(work).start() }
 fun ui(work: () -> Unit) { mainHandler.post(work) }
@@ -19,7 +25,7 @@ fun Context.dp(v: Int): Int = (v * resources.displayMetrics.density + 0.5f).toIn
 
 fun Context.text(s: String, sizeSp: Float, color: Int, bold: Boolean = false, gravity: Int = Gravity.START): TextView = TextView(this).apply {
     text = s; setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp); setTextColor(color)
-    if (bold) typeface = Typeface.DEFAULT_BOLD; this.gravity = gravity
+    typeface = if (bold) Fonts.bold(this@text) else Fonts.regular(this@text); this.gravity = gravity
     layoutDirection = View.LAYOUT_DIRECTION_RTL; textDirection = View.TEXT_DIRECTION_RTL
 }
 
@@ -32,7 +38,7 @@ fun Context.column(p: Theme.P, pad: Int = 16, card: Boolean = true): LinearLayou
 
 fun Context.pill(p: Theme.P, label: String, filled: Boolean = true, onClick: () -> Unit): Button = Button(this).apply {
     text = label; setTextColor(if (filled) Theme.onAccent(p) else p.text); isAllCaps = false
-    setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f); typeface = Typeface.DEFAULT_BOLD
+    setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f); typeface = Fonts.bold(this@pill)
     background = GradientDrawable().apply {
         cornerRadius = dp(24).toFloat()
         if (filled) colors = intArrayOf(p.accent, p.accent2).also { orientation = GradientDrawable.Orientation.RIGHT_LEFT } else { setColor(Theme.withAlpha(p.card, 150)); setStroke(dp(2), Theme.withAlpha(p.text, 150)) }

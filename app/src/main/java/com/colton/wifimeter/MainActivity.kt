@@ -111,7 +111,7 @@ class MainActivity : AppCompatActivity() {
         val s = stacks[tab].last()
         title.text = s.title
         if (s.title == "COLTON") { title.typeface = androidx.core.content.res.ResourcesCompat.getFont(this, R.font.rye); title.letterSpacing = 0.08f; title.textSize = 24f }
-        else { title.typeface = android.graphics.Typeface.DEFAULT_BOLD; title.letterSpacing = 0f; title.textSize = 20f }
+        else { title.typeface = Fonts.bold(this); title.letterSpacing = 0f; title.textSize = 20f }
         back.visibility = if (stacks[tab].size > 1) View.VISIBLE else View.GONE; menuBtn.visibility = if (stacks[tab].size > 1) View.GONE else View.VISIBLE
         content.removeAllViews()
         val v = s.view(this)

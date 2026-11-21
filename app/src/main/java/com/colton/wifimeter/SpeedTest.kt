@@ -92,17 +92,19 @@ object SpeedTest {
     /** يحسب الميجابت/ث من البايتات بعد فترة الإحماء فقط وعلى الوقت الفعلي بعدها. */
     private class Meter(private val warmupMs: Long, private val onProgress: (Float) -> Unit) {
         val t0 = System.nanoTime()
-        @Volatile var markT = 0L; @Volatile var markBytes = 0L
+        @Volatile var markT = 0L; @Volatile var markBytes = 0L; @Volatile var lastT = 0L
         private val total = java.util.concurrent.atomic.AtomicLong()
         private var lastReport = 0L
         fun elapsedMs() = (System.nanoTime() - t0) / 1_000_000
         fun add(n: Long) {
             val sum = total.addAndGet(n)
-            val e = elapsedMs()
+            val e = elapsedMs(); lastT = e
             if (markT == 0L && e >= warmupMs) { markT = e; markBytes = sum }
             if (e - lastReport >= 150) { lastReport = e; onProgress(mbps(sum, e)) }
         }
         fun bytes() = total.get()
+        /** الرقم النهائي بيتحسب لحد آخر بايتات وصلت فعلاً (مش لحد المدة الاسمية)، فلو السقف خلّص بدري المدة الفعلية هي اللي تتحسب. */
+        fun finalMbps(): Float = mbps(total.get(), if (lastT > 0) lastT else elapsedMs())
         fun mbps(sum: Long = total.get(), e: Long = elapsedMs()): Float {
             if (markT == 0L) return if (e <= 0) 0f else ((sum * 8.0) / (e / 1000.0) / 1e6).toFloat()
             val dt = (e - markT) / 1000.0
@@ -133,7 +135,7 @@ object SpeedTest {
         }
         threads.forEach { it.join() }
         if (meter.bytes() == 0L) throw java.io.IOException("لم يصل أي بيانات")
-        return meter.mbps()
+        return meter.finalMbps()
     }
 
     /** الرفع: كل طلب بجسم ثابت الحجم، والبايتات بتتحسب بعد ما السيرفر يرد، مش لما تتكتب في ذاكرة الجهاز. */
@@ -159,6 +161,6 @@ object SpeedTest {
         }
         threads.forEach { it.join() }
         if (meter.bytes() == 0L) throw java.io.IOException("فشل الرفع")
-        return meter.mbps()
+        return meter.finalMbps()
     }
 }

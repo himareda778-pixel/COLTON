@@ -122,4 +122,14 @@ class ShotTest {
         org.junit.Assert.assertFalse("rows do not present old values as current", has("74.3 ميجابت/ث") || has("19.6 ميجابت/ث"))
         SpeedTest.override = null; NetStats.override = null
     }
+
+    @Test fun calmThemeScreens() {
+        NetStats.override = Demo(); synthetic = true
+        listOf("calm_deep_ocean", "obsidian_sky", "soft_desert_sands", "vaporwave_pastel").forEach { id ->
+            Theme.set(RuntimeEnvironment.getApplication(), id); val a = open(); val bn = nav(a.window.decorView)!!
+            bn.selectedItemId = 1; settle(); shot(a, "c_${id}_usage")
+            bn.selectedItemId = 3; settle(); shot(a, "c_${id}_settings")
+        }
+        NetStats.override = null
+    }
 }

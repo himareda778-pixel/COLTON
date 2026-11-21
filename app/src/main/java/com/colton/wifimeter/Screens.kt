@@ -308,7 +308,7 @@ class SettingsScreen : Screen("الإعدادات") {
             val w = (a.resources.displayMetrics.widthPixels - a.dp(32)) / 3
             Theme.all.forEach { t ->
                 g.addView(a.text(t.name, 14f, t.text, true, Gravity.CENTER).apply {
-                    background = Theme.background(t).also { it.cornerRadius = a.dp(14).toFloat(); if (t.id == p.id) it.setStroke(a.dp(3), t.accent2) }
+                    background = Theme.swatch(t).also { it.cornerRadius = a.dp(14).toFloat(); it.setStroke(if (t.id == p.id) a.dp(3) else a.dp(1), if (t.id == p.id) t.accent2 else t.accent) }
                     setOnClickListener { Theme.set(a, t.id); a.recreate() }
                 }, GridLayout.LayoutParams().apply { width = w - a.dp(8); height = a.dp(64); setMargins(a.dp(4), a.dp(4), a.dp(4), a.dp(4)) })
             }
@@ -319,7 +319,7 @@ class SettingsScreen : Screen("الإعدادات") {
                 setPadding(a.dp(14), a.dp(10), a.dp(14), a.dp(10)); background = Theme.cardBg(p, a.dp(14).toFloat())
                 val sw = com.google.android.material.materialswitch.MaterialSwitch(a).apply {
                     isChecked = Theme.animations(a); contentDescription = "حركة الحلقة والفقاعات"
-                    thumbTintList = android.content.res.ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(p.bgTop, p.dim))
+                    thumbTintList = android.content.res.ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(Theme.onAccent(p), p.dim))
                     trackTintList = android.content.res.ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(p.accent2, Theme.withAlpha(p.text, 40)))
                 }
                 addView(a.text("حركة الحلقة والفقاعات", 16f, p.text), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))

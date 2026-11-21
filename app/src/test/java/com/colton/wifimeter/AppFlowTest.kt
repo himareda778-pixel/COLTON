@@ -62,4 +62,24 @@ class AppFlowTest {
         if (v is android.view.ViewGroup) for (i in 0 until v.childCount) findBottomNav(v.getChildAt(i))?.let { return it }
         return null
     }
+
+    @Test fun calmPalettesPresentExactAndReadable() {
+        val ids = Theme.all.map { it.id }
+        org.junit.Assert.assertEquals(17, ids.size); org.junit.Assert.assertEquals(ids.size, ids.toSet().size)
+        org.junit.Assert.assertEquals("default unchanged", "sea", Theme.current(org.robolectric.RuntimeEnvironment.getApplication()).id)
+        val ocean = Theme.all.first { it.id == "calm_deep_ocean" }
+        org.junit.Assert.assertEquals(android.graphics.Color.parseColor("#F4F9FD"), ocean.bgTop)
+        org.junit.Assert.assertEquals(android.graphics.Color.parseColor("#E6F2FA"), ocean.card)
+        org.junit.Assert.assertEquals(android.graphics.Color.parseColor("#3B82A6"), ocean.accent)
+        org.junit.Assert.assertEquals(android.graphics.Color.parseColor("#56B4D3"), ocean.accent2)
+        org.junit.Assert.assertEquals(android.graphics.Color.parseColor("#1E3A5F"), ocean.text)
+        org.junit.Assert.assertEquals(android.graphics.Color.parseColor("#64748B"), ocean.dim)
+        val vp = Theme.all.first { it.id == "vaporwave_pastel" }
+        org.junit.Assert.assertEquals(android.graphics.Color.parseColor("#E07A9B"), vp.accent)
+        Theme.all.forEach { t ->
+            org.junit.Assert.assertTrue("text on bg ${t.id}", Theme.contrast(t.text, t.bgTop) >= 4.5)
+            org.junit.Assert.assertTrue("text on card ${t.id}", Theme.contrast(t.text, t.card) >= 4.5)
+            println("CONTRAST ${t.id} dimOnBg=%.2f dimOnCard=%.2f".format(Theme.contrast(t.dim, t.bgTop), Theme.contrast(t.dim, t.card)))
+        }
+    }
 }

@@ -185,8 +185,14 @@ class MainActivity : AppCompatActivity() {
         applyTheme()
     }
 
+    override fun onPause() {
+        dayRing.flowEnabled = false
+        super.onPause()
+    }
+
     override fun onResume() {
         super.onResume()
+        dayRing.flowEnabled = true
         if (usageSection.visibility == View.VISIBLE) loadUsage()
     }
 
@@ -603,6 +609,10 @@ class MainActivity : AppCompatActivity() {
 
     /** نص فقاعة/عنوان خانة: ساعة كاملة بتتكتب «من 9 لـ 10 ص»، وأي مدى تاني بيتكتب بدقائقه الفعلية. */
     private fun slotLabel(s: UsageHistory.Slot): String {
+        if (s.crossesDay) {
+            val ref = UsageHistory.dayStartOf(maxOf(s.start, selectedDayStart))
+            return UsageHistory.explicitRange(s.start, s.displayEnd, ref) + " · تعبر الحد"
+        }
         val cal = Calendar.getInstance().apply { timeInMillis = s.start }
         val aligned = cal.get(Calendar.MINUTE) == 0 && s.end - s.start == 3_600_000L
         return if (aligned) UsageHistory.hourRangeLabel(cal.get(Calendar.HOUR_OF_DAY))
@@ -611,7 +621,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun slotColors(data: UsageHistory.DayData): Map<Int, Int> {
         val palette = ThemeManager.current(this)
-        val recorded = data.slots.indices.filter { data.slots[it].recorded }
+        val recorded = data.slots.indices.filter { data.slots[it].inDay }
         val map = HashMap<Int, Int>()
         recorded.forEachIndexed { i, k -> map[k] = arcColor(i, recorded.size, palette) }
         return map
@@ -631,7 +641,7 @@ class MainActivity : AppCompatActivity() {
         tvUsageBig.visibility = View.GONE
 
         val colors = slotColors(data)
-        val recordedIdx = data.slots.indices.filter { data.slots[it].recorded }
+        val recordedIdx = data.slots.indices.filter { data.slots[it].inDay }
         dayRing.slices = recordedIdx.map { k ->
             DayRingView.Slice(k, data.slots[k].bytes, colors[k] ?: ThemeManager.current(this).accent)
         }
@@ -641,9 +651,10 @@ class MainActivity : AppCompatActivity() {
         // صفر من غير تسجيل ≠ صفر مؤكد.
         tvRingTotal.text = if (data.hasData) formatBytes(data.total) else "—"
         tvRingSub.text = if (recordedIdx.isEmpty()) "مفيش فترات مسجلة"
-        else "إجمالي اليوم · ${recordedIdx.size} فترات مسجلة"
+        else "إجمالي اليوم · ${recordedIdx.size} فترات مسجلة" +
+            (if (data.hasOverlap) " · فترات متداخلة" else "")
 
-        val peak = data.slots.filter { it.recorded }.maxByOrNull { it.bytes }
+        val peak = data.slots.filter { it.inDay }.maxByOrNull { it.bytes }
         tvPeak.text = when {
             !data.hasData -> getString(R.string.usage_no_data)
             peak != null && peak.bytes > 0L -> "أعلى استهلاك ${slotLabel(peak)} (${formatBytes(peak.bytes)})"
@@ -780,24 +791,28 @@ class MainActivity : AppCompatActivity() {
             setPadding(0, dp(top), 0, dp(2))
         })
 
-        if (slot.ongoing) note("الفترة دي لسه جارية - أرقامها لحد اللحظة دي وممكن تزيد.", p.accent2)
+        if (slot.ongoing) note("الفترة دي لسه جارية - أرقامها لحد آخر تسجيل للنظام وممكن تزيد.", p.accent2)
 
         if (!slot.recorded) {
             note(getString(R.string.usage_no_record_hour), p.textDim, 8)
             hourDetailPanel.addView(card)
             return
         }
+        if (slot.crossesDay) {
+            note("الفترة دي بتعدي حد اليوم، فمعروضة بمداها الكامل ومش محسوبة في إجمالي اليوم ولا جدول التطبيقات. مفيش تقسيم نسبي.", p.accent2)
+        }
+        if (slot.overlapsOthers) {
+            note("النظام سجّل فترات حدودها مختلفة وبتتداخل مع دي. كل فترة بمداها الحقيقي، ومفيش رقم اتحذف أو اتحوّل.", p.accent2)
+        }
         if (slot.end - slot.start > 3_600_000L) {
             note("النظام سجّل الفترة دي كوحدة واحدة أطول من ساعة، فمعروضة بمداها الحقيقي مش مقسّمة.", p.textDim)
         }
         note("الأرقام تحت هي استهلاك كل تطبيق داخل المدى ده فقط.", p.textDim)
-        if (slot.bytes <= 0L && slot.appBytes.isEmpty()) note(getString(R.string.usage_zero_confirmed), p.textDim, 8)
 
         val apps = data.apps.filter { (slot.appBytes[it.uid] ?: 0L) > 0L }
             .sortedByDescending { slot.appBytes[it.uid] ?: 0L }
-        val sys = slot.systemBytes
-        val maxBytes = maxOf(apps.maxOfOrNull { slot.appBytes[it.uid] ?: 0L } ?: 0L, sys, 1L)
-        if (apps.isNotEmpty() || sys > 0L) {
+        val maxBytes = maxOf(apps.maxOfOrNull { slot.appBytes[it.uid] ?: 0L } ?: 0L, 1L)
+        if (apps.isNotEmpty()) {
             card.addView(View(this).apply {
                 setBackgroundColor(p.track)
                 layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1)
@@ -809,13 +824,6 @@ class MainActivity : AppCompatActivity() {
                 app.label, app.icon, slot.appBytes[app.uid] ?: 0L,
                 colorByUid[app.uid] ?: p.accent, maxBytes, p
             ))
-        }
-        if (sys > 0L) {
-            card.addView(makeTimelineAppRow(getString(R.string.usage_system_row), null, sys, p.tick, maxBytes, p))
-        }
-        if (slot.appsExceedTotal) {
-            note("مجموع التطبيقات أكبر من إجمالي النظام للفترة دي بفرق ${formatBytes(slot.appsSum - slot.bytes)}: " +
-                "ده من سجل النظام نفسه، فمعروضة الأرقام زي ما سجلها.", p.accent2, 6)
         }
         hourDetailPanel.addView(card)
     }
@@ -893,7 +901,7 @@ class MainActivity : AppCompatActivity() {
         tvAppsHeader.text = if (rs != null && re != null)
             "استهلاك التطبيقات " + UsageHistory.explicitRange(rs, re, data.dayStart)
         else getString(R.string.usage_apps_header)
-        tvAppsSub.text = "كل رقم هو اللي التطبيق استهلكه جوه المدى ده فقط، مش وقت آخر استخدام."
+        tvAppsSub.text = "كل رقم هو اللي التطبيق استهلكه في فترات النظام الكاملة جوه المدى ده فقط. الفترات اللي بتعدي حد اليوم مش محسوبة هنا."
         val rows = data.appRows()
         if (rows.isEmpty()) {
             tvUsageStatus.text = getString(R.string.usage_empty)
@@ -972,7 +980,8 @@ class MainActivity : AppCompatActivity() {
         appRowsContainer.removeAllViews()
         tvAppsHeader.text = "استهلاك التطبيقات " +
             UsageHistory.explicitRange(data.weekStart, data.rangeEnd, -1L)
-        tvAppsSub.text = "كل رقم هو اللي التطبيق استهلكه جوه المدى ده فقط، مش وقت آخر استخدام."
+        tvAppsSub.text = "كل رقم هو اللي التطبيق استهلكه في فترات النظام الكاملة جوه المدى ده فقط." +
+            (if (data.crossDayBytes > 0L) " فيها ${formatBytes(data.crossDayBytes)} من فترات بتعدي منتصف الليل (مش تابعة ليوم بعينه)." else "")
         if (data.apps.isEmpty()) {
             tvUsageStatus.text = getString(R.string.usage_empty)
         } else {

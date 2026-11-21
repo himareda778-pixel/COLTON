@@ -5,82 +5,108 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Calendar
-import java.util.TimeZone
 
 class UsageSlotsTest {
     private val H = 3_600_000L
     private val MB = 1024L * 1024
+    private val D = 24 * H
     private val day: Long = Calendar.getInstance().apply {
         set(2026, Calendar.NOVEMBER, 20, 0, 0, 0); set(Calendar.MILLISECOND, 0)
     }.timeInMillis
 
-    private fun rb(sh: Double, eh: Double, mb: Long) =
-        UsageHistory.RawBucket(day + (sh * H).toLong(), day + (eh * H).toLong(), mb * MB)
+    private fun r(uid: Int, sh: Double, eh: Double, mb: Long) =
+        UsageHistory.Row(uid, day + (sh * H).toLong(), day + (eh * H).toLong(), mb * MB)
 
-    @Test fun appBytesStayInsideTheirOwnBucket() {
-        val dev = listOf(rb(8.0, 9.0, 100), rb(9.0, 10.0, 1000))
-        val chrome = listOf(rb(8.0, 9.0, 759), rb(9.0, 10.0, 5))
-        val slots = UsageHistory.buildSlots(day, day + 24 * H, dev, mapOf(1 to chrome))
+    @Test fun appBytesStayInTheirOwnBucket() {
+        val rows = listOf(r(1, 8.0, 9.0, 759), r(1, 9.0, 10.0, 5), r(2, 9.0, 10.0, 995))
+        val slots = UsageHistory.buildSlots(day, day + D, rows)
         val s8 = slots.first { it.start == day + 8 * H }
         val s9 = slots.first { it.start == day + 9 * H }
-        assertEquals(759 * MB, s8.appBytes[1])
-        assertEquals(5 * MB, s9.appBytes[1])
-        // مجموع التطبيقات أكبر من الإجمالي في فترة 8: لازم يتعلّم، مش يتخبى بالقص
-        assertTrue(s8.appsExceedTotal)
-        assertEquals(0L, s8.systemBytes)
-        assertFalse(s9.appsExceedTotal)
-        assertEquals(995 * MB, s9.systemBytes)
+        assertEquals(759 * MB, s8.appBytes[1]); assertEquals(759 * MB, s8.bytes)
+        assertEquals(5 * MB, s9.appBytes[1]); assertEquals(995 * MB, s9.appBytes[2])
+        assertEquals(1000 * MB, s9.bytes)
+    }
+
+    @Test fun differingBoundariesNeverDropOrRelabelBytes() {
+        // uid 2 اتسجل بفترة 2 ساعة بتتداخل مع فترة uid 1: كل حاجة بتتعرض بمداها، ولا بايت بيتحول لـ«نظام» ولا بيتحذف
+        val rows = listOf(r(1, 9.0, 10.0, 100), r(2, 9.0, 11.0, 200), r(3, 10.0, 11.0, 50))
+        val slots = UsageHistory.buildSlots(day, day + D, rows)
+        val rec = slots.filter { it.recorded }
+        assertEquals(3, rec.size)
+        assertEquals(350 * MB, rec.sumOf { it.bytes })
+        assertTrue(rec.all { it.overlapsOthers })
+        assertEquals(setOf(1, 2, 3), rec.flatMap { it.appBytes.keys }.toSet())
+        val data = UsageHistory.DayData(day, slots, emptyList())
+        assertEquals(350 * MB, data.total)
+        assertTrue(data.hasOverlap)
+        assertEquals(200 * MB, data.appTotal(2))
+    }
+
+    @Test fun nonOverlappingSlotsAreNotFlagged() {
+        val slots = UsageHistory.buildSlots(day, day + D, listOf(r(1, 1.0, 2.0, 1), r(1, 2.0, 3.0, 1)))
+        assertFalse(slots.any { it.overlapsOthers })
     }
 
     @Test fun longBucketShownOnceAndNoFakeHours() {
-        val slots = UsageHistory.buildSlots(day, day + 24 * H, listOf(rb(2.0, 5.0, 300)), emptyMap())
-        val rec = slots.filter { it.recorded }
-        assertEquals(1, rec.size)
-        assertEquals(day + 2 * H, rec[0].start); assertEquals(day + 5 * H, rec[0].end)
-        // ساعات 2,3,4 مغطاة بفترة واحدة؛ الباقي (21 ساعة) فراغات: المجموع 22 خانة، بدون تخطي
+        val slots = UsageHistory.buildSlots(day, day + D, listOf(r(1, 2.0, 5.0, 300)))
+        assertEquals(1, slots.count { it.recorded })
         assertEquals(22, slots.size)
         assertEquals(300 * MB, slots.filter { it.recorded }.sumOf { it.bytes })
     }
 
     @Test fun slotsAreContiguousInOrderWithGaps() {
-        val slots = UsageHistory.buildSlots(day, day + 24 * H, listOf(rb(0.0, 1.0, 1), rb(5.0, 6.0, 1)), emptyMap())
+        val slots = UsageHistory.buildSlots(day, day + D, listOf(r(1, 0.0, 1.0, 1), r(1, 5.0, 6.0, 1)))
         assertEquals(24, slots.size)
         for (i in 1 until slots.size) assertTrue(slots[i].start >= slots[i - 1].start)
         assertFalse(slots[3].recorded)
     }
 
-    @Test fun currentHourIsClippedToNowAndOngoing() {
+    @Test fun ongoingBucketKeepsItsBytesAndIsClippedForDisplay() {
         val now = day + (9.5 * H).toLong()
-        val slots = UsageHistory.buildSlots(day, now, listOf(rb(9.0, 10.0, 50)), mapOf(1 to listOf(rb(9.0, 10.0, 40))))
+        val slots = UsageHistory.buildSlots(day, now, listOf(r(1, 9.0, 10.0, 40)))
         val last = slots.last()
         assertEquals(day + 9 * H, last.start)
         assertEquals(now, last.displayEnd)
-        assertTrue(last.ongoing)
-        assertEquals(10, slots.size) // ساعات 0..9 بس، مفيش ساعة بعد الآن
+        assertEquals(day + 10 * H, last.end)
+        assertTrue(last.ongoing && last.recorded)
+        assertEquals(40 * MB, last.bytes)
+        assertEquals(10, slots.size)
     }
 
-    @Test fun duplicateRangesAreSummedAndUidOnlyBucketsAreKept() {
-        val dev = listOf(rb(1.0, 2.0, 10), rb(1.0, 2.0, 15))
-        val uid = mapOf(7 to listOf(rb(1.0, 2.0, 5), rb(1.0, 2.0, 5), rb(3.0, 4.0, 20)))
-        val slots = UsageHistory.buildSlots(day, day + 5 * H, dev, uid)
-        assertEquals(25 * MB, slots.first { it.start == day + H }.bytes)
-        assertEquals(10 * MB, slots.first { it.start == day + H }.appBytes[7])
-        val s3 = slots.first { it.start == day + 3 * H }
-        assertTrue(s3.recorded); assertEquals(20 * MB, s3.bytes) // مفيش إجمالي جهاز: بنستخدم مجموع التطبيقات بدل ما نخترع
+    @Test fun midnightCrossingBucketIsSeparateAndNotInDayTotalOrProportionallySplit() {
+        val b = UsageHistory.Row(5, day - 2 * H, day + H, 90 * MB)
+        val slots = UsageHistory.buildSlots(day, day + 6 * H, listOf(b, r(5, 3.0, 4.0, 10)))
+        val crossing = slots.first { it.crossesDay }
+        assertEquals(90 * MB, crossing.bytes)       // كاملة، مش متقسمة
+        assertEquals(day - 2 * H, crossing.start)
+        val data = UsageHistory.DayData(day, slots, emptyList())
+        assertEquals(10 * MB, data.total)           // مش داخلة في إجمالي اليوم
+        assertEquals(10 * MB, data.appTotal(5))
+        assertTrue(slots.any { it.recorded && it.crossesDay })
     }
 
-    @Test fun bucketStartingBeforeMidnightAppearsOnceAtDayStart() {
-        val b = UsageHistory.RawBucket(day - 2 * H, day + H, 90 * MB)
-        val slots = UsageHistory.buildSlots(day, day + 6 * H, listOf(b), emptyMap())
-        assertEquals(1, slots.count { it.recorded })
-        assertEquals(day - 2 * H, slots.first { it.recorded }.start)
-        assertEquals(day - 2 * H, slots[0].start)
-    }
-
-    @Test fun futureAndOutOfDayBucketsAreIgnored() {
-        val now = day + 3 * H
-        val slots = UsageHistory.buildSlots(day, now, listOf(rb(5.0, 6.0, 9), rb(-5.0, -4.0, 9)), emptyMap())
+    @Test fun outOfDayAndFutureAreIgnored() {
+        val slots = UsageHistory.buildSlots(day, day + 3 * H, listOf(r(1, 5.0, 6.0, 9), r(1, -5.0, -4.0, 9)))
         assertEquals(0, slots.count { it.recorded })
         assertEquals(3, slots.size)
+    }
+
+    @Test fun weekTotalsAreConsistentAcrossDaysAppsAndCrossings() {
+        val weekStart = day
+        val rows = listOf(
+            r(1, 1.0, 2.0, 100),                                            // يوم 1
+            UsageHistory.Row(1, day + D + H, day + D + 2 * H, 50 * MB),     // يوم 2
+            UsageHistory.Row(2, day + D - H, day + D + H, 30 * MB),         // بتعدي منتصف الليل جوه الأسبوع
+            UsageHistory.Row(1, day - H, day + H, 999 * MB)                 // بتعدي بداية الأسبوع: برة
+        )
+        val w = UsageHistory.buildWeek(weekStart, weekStart + 3 * D, weekStart + 3 * D, rows) { uids ->
+            uids.map { UsageHistory.AppInfo("u$it", "p$it", null, it) }
+        }
+        assertEquals(100 * MB, w.days[0].bytes)
+        assertEquals(50 * MB, w.days[1].bytes)
+        assertEquals(30 * MB, w.crossDayBytes)
+        assertEquals(180 * MB, w.total)
+        assertEquals(w.total, w.apps.sumOf { it.bytes })
+        assertEquals(150 * MB, w.apps.first { it.app.uid == 1 }.bytes)
     }
 }

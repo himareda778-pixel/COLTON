@@ -141,6 +141,7 @@ class DayRingView @JvmOverloads constructor(context: Context, attrs: AttributeSe
         set(value) {
             field = value
             computeAngles()
+            updateFlow()
             invalidate()
         }
 
@@ -177,33 +178,64 @@ class DayRingView @JvmOverloads constructor(context: Context, attrs: AttributeSe
      * مجرد حركة شكلية: مش بتمثل سرعة نت لحظية ولا بتغير أي رقم.
      */
     var flowPhase: Float = -1f
-        set(value) {
-            field = value
-            invalidate()
-        }
-    private var flowAnimator: android.animation.ValueAnimator? = null
+        private set
+    private var flowActive = false
+    private var flowStart = 0L
+    private val flowPeriodMs = 5200L
+
     private val flowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.BUTT
     }
 
-    override fun onAttachedToWindow() {
-        super.onAttachedToWindow()
-        if (flowAnimator == null) {
-            flowAnimator = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
-                duration = 5200L
-                repeatCount = android.animation.ValueAnimator.INFINITE
-                interpolator = android.view.animation.LinearInterpolator()
-                addUpdateListener { flowPhase = it.animatedValue as Float }
-                start()
+    /** الشاشة نفسها بتوقفه في onPause (النشاط مش قدام المستخدم). */
+    var flowEnabled: Boolean = true
+        set(value) { field = value; updateFlow() }
+
+    private var windowVisible = true
+
+    /** شغال فعلا؟ (للاختبار والتحقق) */
+    val isFlowRunning: Boolean get() = flowActive
+
+    private fun shouldFlow(): Boolean =
+        flowEnabled && isAttachedToWindow && windowVisible && isShown &&
+            slices.any { it.bytes > 0L } &&
+            android.animation.ValueAnimator.areAnimatorsEnabled()
+
+    private fun updateFlow() {
+        if (shouldFlow()) {
+            if (!flowActive) {
+                flowActive = true
+                flowStart = android.os.SystemClock.uptimeMillis()
+                postInvalidateOnAnimation()
             }
+        } else if (flowActive || flowPhase >= 0f) {
+            flowActive = false
+            flowPhase = -1f
+            invalidate()
         }
     }
 
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        updateFlow()
+    }
+
     override fun onDetachedFromWindow() {
-        flowAnimator?.cancel()
-        flowAnimator = null
+        flowActive = false
+        flowPhase = -1f
         super.onDetachedFromWindow()
+    }
+
+    override fun onWindowVisibilityChanged(visibility: Int) {
+        super.onWindowVisibilityChanged(visibility)
+        windowVisible = visibility == VISIBLE
+        updateFlow()
+    }
+
+    override fun onVisibilityChanged(changedView: View, visibility: Int) {
+        super.onVisibilityChanged(changedView, visibility)
+        updateFlow()
     }
 
     private fun lighten(c: Int, t: Float): Int {
@@ -322,7 +354,11 @@ class DayRingView @JvmOverloads constructor(context: Context, attrs: AttributeSe
         }
         arcPaint.shader = null
         arcPaint.alpha = 255
-        drawFlow(canvas)
+        if (flowActive) {
+            flowPhase = ((android.os.SystemClock.uptimeMillis() - flowStart) % flowPeriodMs).toFloat() / flowPeriodMs
+            drawFlow(canvas)
+            postInvalidateOnAnimation()
+        }
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {

@@ -118,6 +118,7 @@ class ShotTest {
         settle(); org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog()?.getButton(android.app.AlertDialog.BUTTON_POSITIVE)?.performClick(); settle()
         l!!.onError("x"); println("AFTERERR " + calls); settle(); println("AFTERSETTLE " + calls); fun btns(v: View, o: MutableList<String>) { if (v is android.widget.Button) o.add(v.text.toString()); if (v is android.view.ViewGroup) for (i in 0 until v.childCount) btns(v.getChildAt(i), o) }; val bl = mutableListOf<String>(); btns(a.window.decorView, bl); println("ERRBTNS " + bl.map { it.map { c -> c.code.toString(16) }.joinToString(" ") }); println("ERRSTATE status=" + (findText(a.window.decorView,"الاختبار فشل") != null) + " done=" + (findText(a.window.decorView,"خلص") != null) + " btn=" + (findText(a.window.decorView,"جرّب") != null) + " running=" + (findText(a.window.decorView,"جاري") != null)); shot(a, "7d_speed_error")
         org.junit.Assert.assertTrue("previous result kept and labeled after error", has("آخر اختبار تم:") && (findText(a.window.decorView, "آخر اختبار تم:") as android.widget.TextView).text.contains("74.3"))
+        org.junit.Assert.assertFalse("no ellipsis left after error", has("…") && findText(a.window.decorView, "…") .let { (it as android.widget.TextView).text.toString() == "…" })
         org.junit.Assert.assertFalse("rows do not present old values as current", has("74.3 ميجابت/ث") || has("19.6 ميجابت/ث"))
         SpeedTest.override = null; NetStats.override = null
     }

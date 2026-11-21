@@ -5,7 +5,7 @@ import android.text.format.Formatter
 import java.util.Calendar
 
 object Fmt {
-    private val DAYS = arrayOf("الأحد", "الاتنين", "التلات", "الأربع", "الخميس", "الجمعة", "السبت")
+    private val DAYS = arrayOf("الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت")
     private val MONTHS = arrayOf("يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر")
     private fun cal(t: Long) = Calendar.getInstance().apply { timeInMillis = t }
 

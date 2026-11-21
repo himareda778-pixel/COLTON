@@ -57,7 +57,7 @@ object SpeedTest {
                 }
             } catch (e: Exception) {
                 withContext(Dispatchers.Main) {
-                    listener.onError(e.message ?: "مشكلة في الاتصال")
+                    listener.onError(e.message ?: "تعذّر الاتصال")
                 }
             }
         }

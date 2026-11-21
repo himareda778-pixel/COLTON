@@ -65,7 +65,7 @@ class AppFlowTest {
 
     @Test fun calmPalettesPresentExactAndReadable() {
         val ids = Theme.all.map { it.id }
-        org.junit.Assert.assertEquals(10, ids.size); org.junit.Assert.assertEquals(ids.size, ids.toSet().size)
+        org.junit.Assert.assertEquals(16, ids.size); org.junit.Assert.assertEquals(8, Theme.families.size); Theme.families.forEach { f -> org.junit.Assert.assertTrue(Theme.variant(f, true).dark && !Theme.variant(f, false).dark && Theme.variant(f, false).family == f) }; org.junit.Assert.assertEquals(ids.size, ids.toSet().size)
         org.junit.Assert.assertEquals("default unchanged", "sea", Theme.current(org.robolectric.RuntimeEnvironment.getApplication()).id)
         val ocean = Theme.all.first { it.id == "calm_deep_ocean" }
         org.junit.Assert.assertEquals(android.graphics.Color.parseColor("#F4F9FD"), ocean.bgTop)
@@ -74,14 +74,16 @@ class AppFlowTest {
         org.junit.Assert.assertEquals(android.graphics.Color.parseColor("#56B4D3"), ocean.accent2)
         org.junit.Assert.assertEquals(android.graphics.Color.parseColor("#1E3A5F"), ocean.text)
         org.junit.Assert.assertEquals(android.graphics.Color.parseColor("#64748B"), ocean.dim)
-        // no two themes may share both background and accent family
-        Theme.all.forEach { x -> Theme.all.filter { it.id > x.id }.forEach { y ->
-            val hx = FloatArray(3); val hy = FloatArray(3)
-            android.graphics.Color.colorToHSV(x.accent, hx); android.graphics.Color.colorToHSV(y.accent, hy)
-            val dh = Math.min(Math.abs(hx[0] - hy[0]), 360 - Math.abs(hx[0] - hy[0]))
-            val dl = Math.abs(Theme.contrast(x.bgTop, -1) - Theme.contrast(y.bgTop, -1))
-            org.junit.Assert.assertTrue("near duplicate ${x.id}/${y.id}", dh > 12 || dl > 3)
-        } }
+        // within each mode, no two families may share accent hue AND saturation AND background lightness
+        listOf(true, false).forEach { dk ->
+            val ps = Theme.families.map { Theme.variant(it, dk) }
+            ps.forEach { x -> ps.filter { it.family > x.family }.forEach { y ->
+                val hx = FloatArray(3); val hy = FloatArray(3)
+                android.graphics.Color.colorToHSV(x.accent, hx); android.graphics.Color.colorToHSV(y.accent, hy)
+                val dh = Math.min(Math.abs(hx[0] - hy[0]), 360 - Math.abs(hx[0] - hy[0]))
+                org.junit.Assert.assertTrue("near duplicate ${x.id}/${y.id}", dh > 14 || Math.abs(hx[1] - hy[1]) > 0.3)
+            } }
+        }
         Theme.all.forEach { t ->
             org.junit.Assert.assertTrue("text on bg ${t.id}", Theme.contrast(t.text, t.bgTop) >= 4.5)
             org.junit.Assert.assertTrue("text on card ${t.id}", Theme.contrast(t.text, t.card) >= 4.5)

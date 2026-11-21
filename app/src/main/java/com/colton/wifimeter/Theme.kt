@@ -68,6 +68,19 @@ object Theme {
         if (worst(best) < 4.5) for (t in intArrayOf(Color.BLACK, Color.WHITE)) if (worst(t) > worst(best)) best = t
         return best
     }
+    /** لون النص الثانوي: p.dim كما هو إن بلغ التباين 4.5 على البطاقة والخلفية العلوية، وإلا نقرّبه من لون النص الأساسي بأقل قدر ممكن. */
+    fun dimText(p: P): Int = legible(p.dim, p, p.card, p.bgTop)
+    fun legible(c0: Int, p: P, vararg on: Int): Int {
+        var k = 0f; var c = c0
+        while (k < 1f && on.any { contrast(c, it) < 4.5 }) {
+            k += 0.05f
+            c = Color.rgb((Color.red(c0) + (Color.red(p.text) - Color.red(c0)) * k).toInt(), (Color.green(c0) + (Color.green(p.text) - Color.green(c0)) * k).toInt(), (Color.blue(c0) + (Color.blue(p.text) - Color.blue(c0)) * k).toInt())
+        }
+        return c
+    }
+    fun over(top: Int, bottom: Int): Int { val a = Color.alpha(top) / 255f; return Color.rgb((Color.red(top) * a + Color.red(bottom) * (1 - a)).toInt(), (Color.green(top) * a + Color.green(bottom) * (1 - a)).toInt(), (Color.blue(top) * a + Color.blue(bottom) * (1 - a)).toInt()) }
+    /** لون نص مقروء فوق تعبئة معيّنة (للخلايا الملوّنة بحسب الاستهلاك). */
+    fun onFill(p: P, fill: Int): Int = listOf(p.text, p.bgTop, Color.BLACK, Color.WHITE).maxByOrNull { contrast(it, fill) }!!
     /** ألوان تعبئة الزر المتدرج وألوان نصه: الأساس accent→accent2، ولو التباين أقل من 4.5 نغمّق طرفي الزر فقط (قيم السمة نفسها لا تتغير). */
     class Btn(val from: Int, val to: Int, val label: Int)
     fun button(p: P): Btn {

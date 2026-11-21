@@ -18,7 +18,7 @@ class RingView(ctx: Context, private val p: Theme.P, private val animate: Boolea
     private val track = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; color = Theme.withAlpha(p.text, 30) }
     private val arc = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
     private val tBig = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = p.text; textAlign = Paint.Align.CENTER; typeface = Fonts.bold(ctx) }
-    private val tSmall = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = p.dim; textAlign = Paint.Align.CENTER; typeface = Fonts.regular(ctx) }
+    private val tSmall = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Theme.dimText(p); textAlign = Paint.Align.CENTER; typeface = Fonts.regular(ctx) }
     private var anim: ValueAnimator? = null
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
@@ -56,7 +56,7 @@ class BarsView(ctx: Context, private val p: Theme.P) : View(ctx) {
     var line = false; set(v) { field = v; invalidate() }
     private val bar = Paint(Paint.ANTI_ALIAS_FLAG)
     private val na = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Theme.withAlpha(p.text, 28) }
-    private val txt = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = p.dim; textAlign = Paint.Align.CENTER; typeface = Fonts.regular(ctx) }
+    private val txt = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Theme.dimText(p); textAlign = Paint.Align.CENTER; typeface = Fonts.regular(ctx) }
     private val rects = ArrayList<RectF>()
     override fun onDraw(c: Canvas) {
         rects.clear()

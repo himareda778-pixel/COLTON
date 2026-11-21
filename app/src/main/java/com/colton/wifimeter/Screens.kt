@@ -34,7 +34,7 @@ private fun wrap(a: MainActivity, body: LinearLayout.() -> Unit): View = ScrollV
 
 private fun accessCard(a: MainActivity, p: Theme.P): View = a.column(p).apply {
     addView(a.text("يلزم منح صلاحية «الوصول إلى بيانات الاستخدام»", 17f, p.text, true))
-    addView(a.text("لا يسمح نظام أندرويد لأي تطبيق بقراءة استهلاك الواي فاي دونها. افتح الإعدادات، وابحث عن COLTON، وفعّل الصلاحية، ثم عد إلى التطبيق.", 14f, p.dim).apply { setPadding(0, a.dp(6), 0, a.dp(10)) })
+    addView(a.text("لا يسمح نظام أندرويد لأي تطبيق بقراءة استهلاك الواي فاي دونها. افتح الإعدادات، وابحث عن COLTON، وفعّل الصلاحية، ثم عد إلى التطبيق.", 14f, Theme.dimText(p)).apply { setPadding(0, a.dp(6), 0, a.dp(10)) })
     addView(a.pill(p, "فتح الإعدادات") { a.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) })
 }
 
@@ -44,8 +44,8 @@ class HomeScreen : Screen("COLTON") {
         return wrap(a) {
             if (!NetStats.hasAccess(a)) { addView(accessCard(a, p)); return@wrap }
             val ring = RingView(a, p, Theme.animations(a)).apply { big = ""; small = "" }
-            val big = a.text("…", 40f, p.text, true); val sub = a.text("استهلاك الواي فاي اليوم", 14f, p.dim)
-            val note = a.text("", 13f, p.dim)
+            val big = a.text("…", 40f, p.text, true); val sub = a.text("استهلاك الواي فاي اليوم", 14f, Theme.dimText(p))
+            val note = a.text("", 13f, Theme.dimText(p))
             addView(a.column(p).apply {
                 val r = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; layoutDirection = View.LAYOUT_DIRECTION_RTL; gravity = Gravity.CENTER_VERTICAL }
                 val tx = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; addView(sub); addView(big); addView(note) }
@@ -72,13 +72,13 @@ class HomeScreen : Screen("COLTON") {
                     hb.labels = d.hours.mapIndexed { i, h -> if (i % 4 == 0) Fmt.hour(h.start).replace(" ", "") else "" }
                     hb.onPick = { i -> a.push(HourScreen(d, i)) }
                     cards.addView(a.column(p).apply {
-                        addView(a.text("اليوم بحسب الساعة", 15f, p.dim)); addView(hb, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, a.dp(150)))
+                        addView(a.text("اليوم بحسب الساعة", 15f, Theme.dimText(p))); addView(hb, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, a.dp(150)))
                     })
                     val wb = BarsView(a, p); val wdays = (0 until 7).map { NetStats.addDays(wk, it) }
                     wb.labels = wdays.map { Fmt.weekday(it) }; wb.values = week.map { it.total }
                     wb.onPick = { i -> a.openUsageDay(wdays[i]) }
                     cards.addView(a.column(p).apply {
-                        addView(a.text("هذا الأسبوع", 14f, p.dim)); addView(wb, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, a.dp(130)))
+                        addView(a.text("هذا الأسبوع", 14f, Theme.dimText(p))); addView(wb, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, a.dp(130)))
                     })
                     cards.addView(a.pill(p, "تفاصيل اليوم بحسب الساعة") { a.openUsageDay(today) })
                     cards.addView(a.pill(p, "اختبار السرعة", filled = false) { a.selectTab(2) })
@@ -123,13 +123,13 @@ class UsageScreen : Screen("الاستهلاك") {
         val ms = NetStats.monthStart(anchor)
         nav(a, p, l, Fmt.monthYear(ms), { anchor = NetStats.addMonths(ms, -1); redraw() }, { anchor = NetStats.addMonths(ms, 1); redraw() })
         val total = a.text("جاري القراءة…", 17f, p.text, true, gravity = Gravity.CENTER)
-        val diff = a.text("", 12f, p.dim, gravity = Gravity.CENTER)
+        val diff = a.text("", 12f, Theme.dimText(p), gravity = Gravity.CENTER)
         l.addView(a.column(p).apply { addView(total); addView(diff) })
         val grid = GridLayout(a).apply { columnCount = 7; layoutDirection = View.LAYOUT_DIRECTION_RTL; setPadding(0, a.dp(8), 0, 0) }
         l.addView(grid)
         val names = listOf("سبت", "أحد", "اثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة")
         val cellW = (a.resources.displayMetrics.widthPixels - a.dp(32)) / 7
-        names.forEach { grid.addView(a.text(it, 14f, p.dim, gravity = Gravity.CENTER), GridLayout.LayoutParams().apply { width = cellW }) }
+        names.forEach { grid.addView(a.text(it, 14f, Theme.dimText(p), gravity = Gravity.CENTER), GridLayout.LayoutParams().apply { width = cellW }) }
         val cal = Calendar.getInstance().apply { timeInMillis = ms }
         val lead = (cal.get(Calendar.DAY_OF_WEEK) - Calendar.SATURDAY + 7) % 7
         repeat(lead) { grid.addView(View(a), GridLayout.LayoutParams().apply { width = cellW; height = 1 }) }
@@ -154,7 +154,7 @@ class UsageScreen : Screen("الاستهلاك") {
                     val tv = cells[day]!!; val t = dd?.total
                     if (t != null) { sum += t; any = true }
                     tv.text = "${Fmt.dayNum(day)}\n" + (if (day > now) "" else if (t == null) "—" else Fmt.sizeShort(a, t).replace(' ', '\u00A0'))
-                    if (t != null) tv.background = Theme.cardBg(p, a.dp(10).toFloat(), false).also { it.setColor(Theme.withAlpha(p.accent, 40 + (170 * t / max).toInt())); it.cornerRadius = a.dp(12).toFloat() }
+                    if (t != null) { val fillC = Theme.withAlpha(p.accent, 40 + (170 * t / max).toInt()); tv.background = Theme.cardBg(p, a.dp(10).toFloat(), false).also { it.setColor(fillC); it.cornerRadius = a.dp(12).toFloat() }; tv.setTextColor(Theme.onFill(p, Theme.over(fillC, p.card))) }
                 }
                 total.text = if (any) "مجموع الأيام ${Fmt.size(a, sum)}" else "لا توجد بيانات مسجلة لهذا الشهر"
                 bg {
@@ -169,7 +169,7 @@ class UsageScreen : Screen("الاستهلاك") {
     private fun week(a: MainActivity, p: Theme.P, l: LinearLayout, redraw: () -> Unit) {
         val ws = NetStats.weekStart(anchor)
         nav(a, p, l, "${Fmt.shortDay(ws)} - ${Fmt.shortDay(NetStats.addDays(ws, 6))}", { anchor = NetStats.addDays(ws, -7); redraw() }, { anchor = NetStats.addDays(ws, 7); redraw() })
-        val total = a.text("جاري القراءة…", 15f, p.dim, gravity = Gravity.CENTER); l.addView(total)
+        val total = a.text("جاري القراءة…", 15f, Theme.dimText(p), gravity = Gravity.CENTER); l.addView(total)
         val bars = BarsView(a, p); l.addView(bars, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, a.dp(180)).apply { setMargins(0, a.dp(8), 0, a.dp(8)) })
         val list = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }; l.addView(list)
         val days = (0 until 7).map { NetStats.addDays(ws, it) }
@@ -200,7 +200,7 @@ class DayScreen(private val start: Long) : Screen("تفاصيل اليوم") {
             if (!NetStats.hasAccess(a)) { addView(accessCard(a, p)); return@wrap }
             addView(a.text(Fmt.fullDay(start), 20f, p.text, true, Gravity.CENTER))
             val total = a.text("جاري القراءة…", 16f, Theme.accentText(p), true, Gravity.CENTER); addView(total)
-            val note = a.text("", 14f, p.dim, gravity = Gravity.CENTER); addView(note)
+            val note = a.text("", 14f, Theme.dimText(p), gravity = Gravity.CENTER); addView(note)
             val bars = BarsView(a, p); addView(bars, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, a.dp(170)).apply { setMargins(0, a.dp(8), 0, a.dp(8)) })
             addView(a.pill(p, "تبديل العرض: أعمدة / خط", filled = false) { bars.line = !bars.line })
             val list = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }; addView(list)
@@ -237,7 +237,7 @@ class HourScreen(private val day: NetStats.Day, private val idx: Int) : Screen("
         val p = Theme.current(a); val h = day.hours[idx]
         return wrap(a) {
             addView(a.column(p).apply {
-                addView(a.text(Fmt.fullDay(day.start), 14f, p.dim, gravity = Gravity.CENTER))
+                addView(a.text(Fmt.fullDay(day.start), 14f, Theme.dimText(p), gravity = Gravity.CENTER))
                 addView(a.text(Fmt.hourRange(h.start, h.end), 22f, p.text, true, Gravity.CENTER))
                 addView(a.text(Fmt.sizeOrDash(a, h.bytes), 34f, Theme.accentText(p), true, Gravity.CENTER).apply { setPadding(0, a.dp(12), 0, a.dp(4)) })
                 addView(a.text(when (h.state) {
@@ -246,14 +246,14 @@ class HourScreen(private val day: NetStats.Day, private val idx: Int) : Screen("
                     NetStats.State.FUTURE -> "لم تبدأ هذه الساعة بعد"
                     NetStats.State.UNAVAILABLE -> "لم يسجل النظام هذه الساعة (غير متاح، وليس صفرًا)"
                     NetStats.State.NO_ACCESS -> "يلزم منح صلاحية الوصول إلى بيانات الاستخدام"
-                }, 15f, p.dim, gravity = Gravity.CENTER))
+                }, 15f, Theme.dimText(p), gravity = Gravity.CENTER))
                 h.bytes?.let { b -> day.total?.takeIf { it > 0 }?.let { t -> addView(a.text("${b * 100 / t}٪ من استهلاك اليوم".replace("٪", "%"), 14f, p.text, gravity = Gravity.CENTER).apply { setPadding(0, a.dp(8), 0, 0) }) } }
             })
             val hb = BarsView(a, p).apply { values = day.hours.map { it.bytes }; labels = day.hours.mapIndexed { i, x -> if (i % 4 == 0) Fmt.hour(x.start).replace(" ", "") else "" }; selected = idx }
             addView(a.column(p).apply {
-                addView(a.text("موضع هذه الساعة في اليوم", 15f, p.dim)); addView(hb, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, a.dp(150)))
+                addView(a.text("موضع هذه الساعة في اليوم", 15f, Theme.dimText(p))); addView(hb, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, a.dp(150)))
             })
-            addView(a.text("هذا الرقم هو الفرق بين قراءتين من سجل النظام عند حدّي الساعة. إذا جمّع النظام الفترة في سجل أطول من ساعة، يُوزَّع الرقم بالتناسب ويُعلَّم بالرمز ≈. لا يتوفر تفصيل بالدقيقة.", 14f, p.dim, gravity = Gravity.CENTER).apply { setPadding(0, 0, 0, a.dp(10)) })
+            addView(a.text("هذا الرقم هو الفرق بين قراءتين من سجل النظام عند حدّي الساعة. إذا جمّع النظام الفترة في سجل أطول من ساعة، يُوزَّع الرقم بالتناسب ويُعلَّم بالرمز ≈. لا يتوفر تفصيل بالدقيقة.", 14f, Theme.dimText(p), gravity = Gravity.CENTER).apply { setPadding(0, 0, 0, a.dp(10)) })
             val nav = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; layoutDirection = View.LAYOUT_DIRECTION_RTL }
             if (idx > 0) nav.addView(a.pill(p, "الساعة السابقة", filled = false) { a.pop(); a.push(HourScreen(day, idx - 1)) }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(a.dp(3), 0, a.dp(3), 0) })
             if (idx < day.hours.size - 1) nav.addView(a.pill(p, "الساعة التالية", filled = false) { a.pop(); a.push(HourScreen(day, idx + 1)) }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(a.dp(3), 0, a.dp(3), 0) })
@@ -273,11 +273,11 @@ class SpeedScreen : Screen("اختبار السرعة") {
             val prefs = a.getSharedPreferences("colton", Context.MODE_PRIVATE)
             val ring = RingView(a, p, Theme.animations(a)).apply { big = "—"; small = "جاهز" }
             addView(ring, LinearLayout.LayoutParams(a.dp(220), a.dp(220)).apply { gravity = Gravity.CENTER_HORIZONTAL; setMargins(0, a.dp(8), 0, a.dp(8)) })
-            val status = a.text(if (onWifi) "الجهاز متصل بالواي فاي. الاستهلاك المقدَّر للاختبار نحو 200 ميجابايت على الخطوط السريعة (تقدير وليس حدًّا مضمونًا)." else "الجهاز غير متصل بالواي فاي، وسيستهلك الاختبار من باقة الجوال (نحو 200 ميجابايت تقديريًا).", 15f, p.dim, gravity = Gravity.CENTER)
+            val status = a.text(if (onWifi) "الجهاز متصل بالواي فاي. الاستهلاك المقدَّر للاختبار نحو 200 ميجابايت على الخطوط السريعة (تقدير وليس حدًّا مضمونًا)." else "الجهاز غير متصل بالواي فاي، وسيستهلك الاختبار من باقة الجوال (نحو 200 ميجابايت تقديريًا).", 15f, Theme.dimText(p), gravity = Gravity.CENTER)
             addView(status.apply { setPadding(0, 0, 0, a.dp(10)) })
             val ping = a.row(p, "أقل زمن استجابة HTTP", "—"); val down = a.row(p, "التنزيل", "—"); val up = a.row(p, "الرفع", "—")
             addView(ping); addView(down); addView(up)
-            val last = a.text(prefs.getString("last_speed", null)?.let { "آخر اختبار أُجري: $it" } ?: "لم يُجرَ أي اختبار بعد", 14f, p.dim, gravity = Gravity.CENTER)
+            val last = a.text(prefs.getString("last_speed", null)?.let { "آخر اختبار أُجري: $it" } ?: "لم يُجرَ أي اختبار بعد", 14f, Theme.dimText(p), gravity = Gravity.CENTER)
             fun valueOf(r: LinearLayout) = r.getChildAt(1) as TextView
             var running = false
             lateinit var btn: Button
@@ -327,7 +327,7 @@ class SettingsScreen : Screen("الإعدادات") {
                 setPadding(a.dp(14), a.dp(10), a.dp(14), a.dp(10)); background = Theme.cardBg(p, a.dp(14).toFloat())
                 val sw = com.google.android.material.materialswitch.MaterialSwitch(a).apply {
                     isChecked = Theme.animations(a); contentDescription = "تحريك الحلقة والفقاعات"
-                    thumbTintList = android.content.res.ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(Theme.onAccent(p), p.dim))
+                    thumbTintList = android.content.res.ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(Theme.onAccent(p), Theme.dimText(p)))
                     trackTintList = android.content.res.ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(p.accent2, Theme.withAlpha(p.text, 40)))
                 }
                 addView(a.text("تحريك الحلقة والفقاعات", 16f, p.text), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
@@ -346,7 +346,7 @@ class SettingsScreen : Screen("الإعدادات") {
             addView(a.row(p, "صلاحية بيانات الاستخدام", if (NetStats.hasAccess(a)) "مفعّلة" else "غير مفعّلة"))
             addView(a.pill(p, "فتح إعدادات الصلاحية", filled = false) { a.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) })
             addView(a.pill(p, "قراءات اليوم من النظام", filled = false) { a.push(VerifyScreen()) })
-            addView(a.text("COLTON 1.3", 13f, p.dim, gravity = Gravity.CENTER).apply { setPadding(0, a.dp(14), 0, 0) })
+            addView(a.text("COLTON 1.3.1", 13f, Theme.dimText(p), gravity = Gravity.CENTER).apply { setPadding(0, a.dp(14), 0, 0) })
         }
     }
 }
@@ -359,7 +359,7 @@ class VerifyScreen : Screen("قراءات اليوم من النظام") {
         return wrap(a) {
             val box = a.column(p); addView(box)
             if (!NetStats.hasAccess(a)) { box.addView(a.text("فعّل صلاحية بيانات الاستخدام أولًا.", 15f, p.text)); return@wrap }
-            box.addView(a.text("جاري القراءة…", 15f, p.dim))
+            box.addView(a.text("جاري القراءة…", 15f, Theme.dimText(p)))
             val now = System.currentTimeMillis(); val s = NetStats.dayStart(now)
             bg {
                 NetStats.clearCache()
@@ -376,7 +376,7 @@ class VerifyScreen : Screen("قراءات اليوم من النظام") {
                     r("أطول فترة تجميع في سجل النظام", d.bucketMs?.let { "${it / 60000} دقيقة" } ?: "—")
                     r("إصدار أندرويد", "${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT})")
                     r("المنطقة الزمنية", java.util.TimeZone.getDefault().id)
-                    box.addView(a.text("آخر 7 أيام: استعلام واحد لليوم الكامل مقابل مجموع الساعات (بالبايت)", 14f, p.dim).apply { setPadding(0, a.dp(8), 0, a.dp(4)) })
+                    box.addView(a.text("آخر 7 أيام: استعلام واحد لليوم الكامل مقابل مجموع الساعات (بالبايت)", 14f, Theme.dimText(p)).apply { setPadding(0, a.dp(8), 0, a.dp(4)) })
                     for (k in 1..7) {
                         val ds = NetStats.addDays(s, -k); val de = NetStats.addDays(ds, 1)
                         val one = NetStats.rawTotal(a, ds, de)
@@ -392,7 +392,7 @@ class VerifyScreen : Screen("قراءات اليوم من النظام") {
                     box.addView(a.text(
                         (if (d.coarse) "يجمّع النظام السجل في فترات أطول من ساعة، لذا فتقسيم الساعات تقريبي (موزّع بالتناسب). " else "") +
                         "يُفترض أن يتساوى الرقمان الأولان. وإذا لاحظت اختلافًا بين رقم اليوم هنا وشاشة استخدام البيانات في إعدادات جهازك، فأبلغنا بالفرق والفترة، لأن أندرويد قد يحتسب بحدود فترات أو أنواع شبكات مختلفة.",
-                        15f, p.dim).apply { setPadding(0, a.dp(8), 0, 0) })
+                        15f, Theme.dimText(p)).apply { setPadding(0, a.dp(8), 0, 0) })
                 }
             }
         }
@@ -406,6 +406,7 @@ fun themeGrid(a: MainActivity, p: Theme.P, cols: Int, totalW: Int): GridLayout {
     val dm = Theme.isDarkMode(a)
     Theme.families.map { Theme.variant(it, dm) }.forEach { t ->
         g.addView(a.text(t.name, 14f, t.text, true, Gravity.CENTER).apply {
+            text = android.text.SpannableString("\u00A0" + t.name + "\u00A0").apply { setSpan(android.text.style.BackgroundColorSpan(t.card), 0, length, 0) }
             background = Theme.swatch(t).also { it.cornerRadius = a.dp(14).toFloat(); it.setStroke(if (t.family == p.family) a.dp(3) else a.dp(1), if (t.family == p.family) t.accent2 else t.accent) }
             setOnClickListener { Theme.setFamily(a, t.family); a.recreate() }; pressable()
         }, GridLayout.LayoutParams().apply { width = w - a.dp(8); height = a.dp(64); setMargins(a.dp(4), a.dp(4), a.dp(4), a.dp(4)) })

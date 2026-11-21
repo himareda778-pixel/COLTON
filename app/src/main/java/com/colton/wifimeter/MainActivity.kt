@@ -74,7 +74,7 @@ class MainActivity : AppCompatActivity() {
         show()
     }
 
-    private fun tint() = ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(Theme.accentText(p), p.dim))
+    private fun tint() = ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(Theme.legible(Theme.accentText(p), p, p.bgTop, p.bgBottom, p.card), Theme.legible(p.dim, p, p.bgTop, p.bgBottom, p.card)))
     override fun onSaveInstanceState(o: Bundle) { super.onSaveInstanceState(o); o.putInt("tab", tab); keptStacks = stacks.map { ArrayList(it) } }
     override fun onResume() { super.onResume(); NetStats.clearCache(); show() }
 

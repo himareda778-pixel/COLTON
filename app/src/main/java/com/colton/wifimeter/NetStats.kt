@@ -27,7 +27,11 @@ object NetStats {
         val coarse: Boolean get() = (bucketMs ?: 0L) > 3_600_000L + 1000
     }
 
+    /** للاختبارات فقط: مصدر بديل. في التشغيل العادي دايماً null. */
+    @Volatile var override: Source? = null
+
     fun hasAccess(ctx: Context): Boolean {
+        override?.let { return it.access() }
         val ops = ctx.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
         val mode = if (android.os.Build.VERSION.SDK_INT >= 29)
             ops.unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), ctx.packageName)
@@ -40,14 +44,14 @@ object NetStats {
 
     /** مجموع الواي فاي (استلام + إرسال) للجهاز كله في فترة، بنفس طريقة النظام. null لو مفيش صلاحية. */
     @Suppress("DEPRECATION")
-    fun rawTotal(ctx: Context, start: Long, end: Long): Long? = try {
+    fun rawTotal(ctx: Context, start: Long, end: Long): Long? = override?.total(start, end) ?: try {
         val b = nsm(ctx).querySummaryForDevice(ConnectivityManager.TYPE_WIFI, null, start, end)
         b.rxBytes + b.txBytes
     } catch (e: SecurityException) { null } catch (e: Exception) { null }
 
     /** أول لحظة النظام عنده فيها سجل للواي فاي. قبلها = غير متاح. */
     @Suppress("DEPRECATION")
-    fun firstRecorded(ctx: Context, now: Long = System.currentTimeMillis()): Long? = try {
+    fun firstRecorded(ctx: Context, now: Long = System.currentTimeMillis()): Long? = override?.let { return it.first(now) } ?: try {
         val s = nsm(ctx).querySummary(ConnectivityManager.TYPE_WIFI, null, 0L, now)
         val b = NetworkStats.Bucket()
         var min = Long.MAX_VALUE
@@ -79,7 +83,7 @@ object NetStats {
 
     /** أطول فترة تجميع (بالمللي ثانية) في سجل النظام لفترة معينة. */
     @Suppress("DEPRECATION")
-    fun bucketSpan(ctx: Context, start: Long, end: Long): Long? = try {
+    fun bucketSpan(ctx: Context, start: Long, end: Long): Long? = override?.let { return it.span(start, end) } ?: try {
         val st = nsm(ctx).querySummary(ConnectivityManager.TYPE_WIFI, null, start, end)
         val b = NetworkStats.Bucket(); var max = 0L; var n = 0
         try { while (st.hasNextBucket()) { st.getNextBucket(b); n++; max = maxOf(max, b.endTimeStamp - b.startTimeStamp) } } finally { st.close() }

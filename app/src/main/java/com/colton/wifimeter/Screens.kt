@@ -61,6 +61,12 @@ class HomeScreen : Screen("COLTON") {
                     cards.addView(a.row(p, "إجمالي الأسبوع (من السبت)", Fmt.sizeOrDash(a, wt)))
                     val last = d.hours.lastOrNull { it.bytes != null }
                     if (last != null) cards.addView(a.row(p, "آخر ساعة مسجلة ${Fmt.hourRange(last.start, last.end)}", Fmt.size(a, last.bytes!!)))
+                    val wb = BarsView(a, p); val wdays = (0 until 7).map { NetStats.addDays(wk, it) }
+                    wb.labels = wdays.map { Fmt.weekday(it).take(3) }; wb.values = week.map { it.total }
+                    wb.onPick = { i -> a.openUsageDay(wdays[i]) }
+                    cards.addView(a.column(p).apply {
+                        addView(a.text("هذا الأسبوع", 14f, p.dim)); addView(wb, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, a.dp(130)))
+                    })
                     cards.addView(a.pill(p, "تفاصيل اليوم ساعة بساعة") { a.openUsageDay(today) })
                     cards.addView(a.pill(p, "اختبار السرعة", filled = false) { a.selectTab(2) })
                 }
@@ -296,7 +302,7 @@ class SettingsScreen : Screen("الإعدادات") {
             addView(a.text("الدقة والصلاحية", 17f, p.text, true).apply { setPadding(0, a.dp(14), 0, a.dp(6)) })
             addView(a.row(p, "صلاحية بيانات الاستخدام", if (NetStats.hasAccess(a)) "مفعّلة" else "غير مفعّلة"))
             addView(a.pill(p, "فتح إعدادات الصلاحية", filled = false) { a.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) })
-            addView(a.pill(p, "مقارنة الأرقام مع النظام", filled = false) { a.push(VerifyScreen()) })
+            addView(a.pill(p, "قراءات اليوم من النظام", filled = false) { a.push(VerifyScreen()) })
             addView(a.text("COLTON 1.0", 13f, p.dim, gravity = Gravity.CENTER).apply { setPadding(0, a.dp(14), 0, 0) })
         }
     }

@@ -10,8 +10,9 @@ object Fmt {
     private fun cal(t: Long) = Calendar.getInstance().apply { timeInMillis = t }
 
     /** نفس صيغة وحدات النظام (Formatter بتاع أندرويد)، عشان الرقم يطابق شاشة الإعدادات. */
-    fun size(ctx: Context, bytes: Long): String = Formatter.formatFileSize(ctx, bytes)
-    fun sizeShort(ctx: Context, bytes: Long): String = Formatter.formatShortFileSize(ctx, bytes)
+    private fun ltr(s: String) = "\u2066" + s + "\u2069"
+    fun size(ctx: Context, bytes: Long): String = ltr(Formatter.formatFileSize(ctx, bytes))
+    fun sizeShort(ctx: Context, bytes: Long): String = ltr(Formatter.formatShortFileSize(ctx, bytes))
     fun sizeOrDash(ctx: Context, bytes: Long?): String = if (bytes == null) "—" else size(ctx, bytes)
 
     fun weekday(t: Long) = DAYS[cal(t).get(Calendar.DAY_OF_WEEK) - 1]

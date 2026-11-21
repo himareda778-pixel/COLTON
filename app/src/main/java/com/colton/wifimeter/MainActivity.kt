@@ -47,6 +47,7 @@ class MainActivity : AppCompatActivity() {
             menu.add(0, 1, 1, "الاستهلاك").setIcon(R.drawable.ic_nav_usage)
             menu.add(0, 2, 2, "السرعة").setIcon(R.drawable.ic_nav_speed)
             menu.add(0, 3, 3, "الإعدادات").setIcon(R.drawable.ic_nav_settings)
+            setItemTextAppearanceActive(R.style.NavText); setItemTextAppearanceInactive(R.style.NavText)
             itemActiveIndicatorColor = ColorStateList.valueOf(Theme.withAlpha(p.accent, 60))
             setOnItemSelectedListener { switchTab(it.itemId); true }
         }

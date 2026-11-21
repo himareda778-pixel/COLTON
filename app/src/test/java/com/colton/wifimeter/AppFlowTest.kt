@@ -45,6 +45,18 @@ class AppFlowTest {
         assertEquals(24, NetStats.day(ctx, NetStats.dayStart(0L + 1_700_000_000_000L)).hours.size)
     }
 
+    @Test fun animationSwitchReflectsPreference() {
+        val ctx: Context = org.robolectric.RuntimeEnvironment.getApplication()
+        Theme.setAnimations(ctx, true)
+        val a = Robolectric.buildActivity(MainActivity::class.java).setup().get(); settle()
+        val bn = findBottomNav(a.window.decorView)!!; bn.selectedItemId = 3; settle()
+        fun find(v: android.view.View): com.google.android.material.materialswitch.MaterialSwitch? { if (v is com.google.android.material.materialswitch.MaterialSwitch) return v; if (v is android.view.ViewGroup) for (i in 0 until v.childCount) find(v.getChildAt(i))?.let { return it }; return null }
+        val sw = find(a.window.decorView)!!
+        assertTrue(sw.isChecked)
+        sw.performClick(); settle()
+        assertFalse(Theme.animations(ctx))
+    }
+
     private fun findBottomNav(v: android.view.View): BottomNavigationView? {
         if (v is BottomNavigationView) return v
         if (v is android.view.ViewGroup) for (i in 0 until v.childCount) findBottomNav(v.getChildAt(i))?.let { return it }

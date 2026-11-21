@@ -6,4 +6,8 @@
         <item name="android:navigationBarColor">@color/sea_deep</item>
         <item name="android:windowBackground">@color/sea_deep</item>
     </style>
+    <style name="NavText" parent="TextAppearance.Material3.LabelMedium">
+        <item name="android:textSize">13sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
 </resources>

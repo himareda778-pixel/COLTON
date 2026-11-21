@@ -44,10 +44,30 @@ fun Context.pill(p: Theme.P, label: String, filled: Boolean = true, onClick: () 
 
 fun Context.row(p: Theme.P, left: String, right: String, onClick: (() -> Unit)? = null): LinearLayout = LinearLayout(this).apply {
     orientation = LinearLayout.HORIZONTAL; layoutDirection = View.LAYOUT_DIRECTION_RTL
-    setPadding(dp(12), dp(12), dp(12), dp(12)); gravity = Gravity.CENTER_VERTICAL
+    setPadding(dp(14), dp(14), dp(14), dp(14)); gravity = Gravity.CENTER_VERTICAL
     background = Theme.cardBg(p, dp(14).toFloat())
     layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 0, 0, dp(6)) }
-    addView(text(left, 15f, p.text).apply { layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f) })
-    addView(text(right, 15f, p.accent2, true))
+    addView(text(left, 16f, p.text).apply { layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f) })
+    addView(text(right, 16f, p.accent2, true))
     if (onClick != null) { isClickable = true; isFocusable = true; setOnClickListener { onClick() } }
+}
+
+fun Context.hourRow(p: Theme.P, left: String, right: String, fraction: Float, onClick: () -> Unit): LinearLayout = LinearLayout(this).apply {
+    orientation = LinearLayout.VERTICAL; layoutDirection = View.LAYOUT_DIRECTION_RTL
+    setPadding(dp(14), dp(12), dp(14), dp(12))
+    background = Theme.cardBg(p, dp(14).toFloat())
+    layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 0, 0, dp(8)) }
+    val top = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; layoutDirection = View.LAYOUT_DIRECTION_RTL; gravity = Gravity.CENTER_VERTICAL }
+    top.addView(text(left, 16f, p.text).apply { layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f) })
+    top.addView(text(right, 16f, p.accent2, true))
+    addView(top)
+    addView(object : View(context) {
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        override fun onDraw(c: android.graphics.Canvas) {
+            paint.color = Theme.withAlpha(p.text, 24); c.drawRoundRect(0f, 0f, width.toFloat(), height.toFloat(), height / 2f, height / 2f, paint)
+            if (fraction > 0f) { paint.shader = android.graphics.LinearGradient(width.toFloat(), 0f, 0f, 0f, p.accent, p.accent2, android.graphics.Shader.TileMode.CLAMP)
+                c.drawRoundRect(width * (1 - fraction), 0f, width.toFloat(), height.toFloat(), height / 2f, height / 2f, paint); paint.shader = null }
+        }
+    }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(5)).apply { topMargin = dp(8) })
+    isClickable = true; isFocusable = true; setOnClickListener { onClick() }
 }

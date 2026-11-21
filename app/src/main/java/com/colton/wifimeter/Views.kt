@@ -63,7 +63,12 @@ class BarsView(ctx: Context, private val p: Theme.P) : View(ctx) {
         val gap = width * 0.012f; val bw = (width - gap * (n + 1)) / n
         val labelH = height * 0.16f; val top = height * 0.05f; val ch = height - labelH - top
         val max = (values.filterNotNull().maxOrNull() ?: 0L).coerceAtLeast(1L)
-        txt.textSize = min(bw * 0.9f, height * 0.11f)
+        val shown = labels.filter { it.isNotEmpty() }
+        val span = if (shown.isEmpty()) 1f else n.toFloat() / shown.size
+        val allowed = (bw + gap) * span - gap
+        txt.textSize = height * 0.1f
+        val widest = shown.maxOfOrNull { txt.measureText(it) } ?: 0f
+        if (widest > allowed && widest > 0f) txt.textSize = txt.textSize * allowed / widest
         if (line) {
             val path = Path(); var started = false; val pts = ArrayList<PointF>()
             for (i in 0 until n) {

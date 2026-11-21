@@ -366,6 +366,11 @@ class VerifyScreen : Screen("قراءات اليوم من النظام") {
                     r("مجموع ساعات اليوم", sumH?.let { "${Fmt.size(a, it)} · $it بايت" } ?: "—")
                     r("أول تسجيل عند النظام", first?.let { "${Fmt.fullDay(it)} ${Fmt.hour(it)}" } ?: "—")
                     r("أطول فترة تجميع في سجل النظام", d.bucketMs?.let { "${it / 60000} دقيقة" } ?: "—")
+                    val export = Readings.text(d, direct, first, now, java.util.TimeZone.getDefault(), (a.packageManager.getPackageInfo(a.packageName, 0).versionName ?: "?"))
+                    box.addView(a.pill(p, "نسخ القراءات كنص") {
+                        (a.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("COLTON readings", export))
+                        android.widget.Toast.makeText(a, "تم النسخ", android.widget.Toast.LENGTH_SHORT).show()
+                    })
                     box.addView(a.text(
                         (if (d.coarse) "النظام بيجمّع السجل في فترات أطول من ساعة، فتقسيم الساعات تقريبي (موزّع بالتناسب). " else "") +
                         "الرقمين الأولين مفروض يتساووا. لو شفت اختلاف بين رقم اليوم هنا وشاشة استخدام البيانات في إعدادات موبايلك، قول لنا الفرق والفترة، لأن أندرويد ممكن يحسب بحدود فترات أو أنواع شبكة مختلفة.",

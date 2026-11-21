@@ -91,4 +91,26 @@ class FixtureTest {
         val whole = src.total(ms, end)!!
         assertTrue("diff ${kotlin.math.abs(whole - sum)}", kotlin.math.abs(whole - sum) <= 31 * 24)
     }
+
+    @Test fun readingsExportStatesPeriodTimezoneUnitsAndFlags() {
+        val start = at("Africa/Cairo", 2026, 10, 21)
+        val now = at("Africa/Cairo", 2026, 10, 21, 20)
+        val first = at("Africa/Cairo", 2026, 10, 21, 9, 30)
+        val d = NetStats.compute(Fixed(first, 0.001), start, now)
+        val tz = TimeZone.getTimeZone("Africa/Cairo")
+        val txt = Readings.text(d, d.total, first, now, tz, "1.0")
+        assertTrue(txt.contains("Timezone: Africa/Cairo (+02:00)"))
+        assertTrue(txt.contains("Period: 2026-11-21 00:00:00 +02:00 to 2026-11-21 20:00:00 +02:00"))
+        assertTrue(txt.contains("Units: exact bytes"))
+        assertTrue(txt.contains("Hours split is an estimate: no"))
+        assertTrue(txt.contains("00:00-01:00: - [unavailable (no record, not zero)]"))
+        assertTrue(txt.contains("09:00-10:00:") && txt.contains("[partial"))
+        assertTrue(txt.contains("20:00-21:00: - [future]"))
+        assertTrue(txt.contains("Single query total: ${d.total} bytes"))
+        assertTrue(txt.contains("Sum of hours: ${d.hours.mapNotNull { it.bytes }.sum()} bytes"))
+        val coarse = Readings.text(NetStats.compute(Fixed(first, 0.001, span = 4 * 3_600_000L), start, now), d.total, first, now, tz, "1.0")
+        assertTrue(coarse.contains("Hours split is an estimate: yes"))
+        assertTrue(coarse.contains("[estimated]") || coarse.contains("[partial"))
+        assertFalse(txt.contains("@") || txt.lowercase().contains("imei") || txt.lowercase().contains("token"))
+    }
 }

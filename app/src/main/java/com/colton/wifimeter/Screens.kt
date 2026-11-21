@@ -273,7 +273,7 @@ class SpeedScreen : Screen("اختبار السرعة") {
             val prefs = a.getSharedPreferences("colton", Context.MODE_PRIVATE)
             val ring = RingView(a, p, Theme.animations(a)).apply { big = "—"; small = "جاهز" }
             addView(ring, LinearLayout.LayoutParams(a.dp(220), a.dp(220)).apply { gravity = Gravity.CENTER_HORIZONTAL; setMargins(0, a.dp(8), 0, a.dp(8)) })
-            val status = a.text(if (onWifi) "الجهاز متصل بالواي فاي. يستهلك الاختبار نحو 33 ميجابايت." else "الجهاز غير متصل بالواي فاي، وسيستهلك الاختبار من باقة الجوال.", 15f, p.dim, gravity = Gravity.CENTER)
+            val status = a.text(if (onWifi) "الجهاز متصل بالواي فاي. قد يستهلك الاختبار حتى نحو 190 ميجابايت على الخطوط السريعة." else "الجهاز غير متصل بالواي فاي، وسيستهلك الاختبار من باقة الجوال.", 15f, p.dim, gravity = Gravity.CENTER)
             addView(status.apply { setPadding(0, 0, 0, a.dp(10)) })
             val ping = a.row(p, "زمن الاستجابة", "—"); val down = a.row(p, "التنزيل", "—"); val up = a.row(p, "الرفع", "—")
             addView(ping); addView(down); addView(up)
@@ -344,7 +344,7 @@ class SettingsScreen : Screen("الإعدادات") {
             addView(a.row(p, "صلاحية بيانات الاستخدام", if (NetStats.hasAccess(a)) "مفعّلة" else "غير مفعّلة"))
             addView(a.pill(p, "فتح إعدادات الصلاحية", filled = false) { a.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) })
             addView(a.pill(p, "قراءات اليوم من النظام", filled = false) { a.push(VerifyScreen()) })
-            addView(a.text("COLTON 1.2", 13f, p.dim, gravity = Gravity.CENTER).apply { setPadding(0, a.dp(14), 0, 0) })
+            addView(a.text("COLTON 1.3", 13f, p.dim, gravity = Gravity.CENTER).apply { setPadding(0, a.dp(14), 0, 0) })
         }
     }
 }
@@ -372,6 +372,16 @@ class VerifyScreen : Screen("قراءات اليوم من النظام") {
                     r("مجموع ساعات اليوم", sumH?.let { "${Fmt.size(a, it)} · $it بايت" } ?: "—")
                     r("أول تسجيل لدى النظام", first?.let { "${Fmt.fullDay(it)} ${Fmt.hour(it)}" } ?: "—")
                     r("أطول فترة تجميع في سجل النظام", d.bucketMs?.let { "${it / 60000} دقيقة" } ?: "—")
+                    r("إصدار أندرويد", "${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT})")
+                    r("المنطقة الزمنية", java.util.TimeZone.getDefault().id)
+                    box.addView(a.text("آخر 7 أيام: استعلام واحد لليوم الكامل مقابل مجموع الساعات (بالبايت)", 14f, p.dim).apply { setPadding(0, a.dp(8), 0, a.dp(4)) })
+                    for (k in 1..7) {
+                        val ds = NetStats.addDays(s, -k); val de = NetStats.addDays(ds, 1)
+                        val one = NetStats.rawTotal(a, ds, de)
+                        val dd = NetStats.day(a, ds, now)
+                        val hs = dd.hours.mapNotNull { it.bytes }.let { if (it.isEmpty()) null else it.sum() }
+                        r(Fmt.fullDay(ds), "${one ?: "—"} | ${hs ?: "—"}")
+                    }
                     val export = Readings.text(d, direct, first, now, java.util.TimeZone.getDefault(), (a.packageManager.getPackageInfo(a.packageName, 0).versionName ?: "?"))
                     box.addView(a.pill(p, "نسخ القراءات كنص") {
                         (a.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("COLTON readings", export))

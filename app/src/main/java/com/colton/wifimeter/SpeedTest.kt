@@ -10,7 +10,7 @@ import java.net.URL
 
 /**
  * اختبار سرعة حقيقي بيستخدم سيرفرات Cloudflare المفتوحة لقياس السرعة.
- * بينزل ملف حقيقي وبيعلي ملف حقيقي، مش أرقام وهمية.
+ * بقياس بعدة اتصالات متوازية، مع تجاهل فترة الإحماء، وبحساب الرفع بعد رد السيرفر. الرقم مرتبط بسيرفر Cloudflare الأقرب، فقد يختلف عن أدوات تقيس من سيرفر مزوّد الخدمة.
  */
 object SpeedTest {
 
@@ -29,10 +29,13 @@ object SpeedTest {
     }
 
     private const val BASE = "https://speed.cloudflare.com"
-    private const val DOWNLOAD_BYTES = 25_000_000   // 25 ميجا تقريبا
-    private const val UPLOAD_BYTES = 8_000_000      // 8 ميجا تقريبا
-    private const val MAX_DOWNLOAD_MS = 15_000L
-    private const val MAX_UPLOAD_MS = 15_000L
+    private const val STREAMS = 4                    // اتصالات متوازية، زي أدوات القياس المعروفة
+    private const val WARMUP_MS = 1_500L             // نتجاهل أول ثانية ونصف (فتح الاتصال وبداية TCP) من الحساب
+    private const val MEASURE_MS = 8_000L            // مدة القياس بعد الإحماء
+    private const val DOWN_CHUNK = 25_000_000        // كل اتصال بينزل قطعة 25 ميجا ويكرر لو خلصت
+    private const val UP_CHUNK = 1_000_000           // كل طلب رفع 1 ميجا، والبايتات بتتحسب بعد رد السيرفر
+    private const val DOWN_CAP = 150_000_000L        // سقف الاستهلاك حتى لو الخط سريع جداً
+    private const val UP_CAP = 40_000_000L
 
     /** test-only: replaces the network run so UI states can be rendered deterministically */
     var override: ((Listener) -> Unit)? = null
@@ -67,83 +70,95 @@ object SpeedTest {
         val conn = URL(url).openConnection() as HttpURLConnection
         conn.connectTimeout = 8000
         conn.readTimeout = 15000
-        conn.setRequestProperty("User-Agent", "COLTON/1.2")
+        conn.setRequestProperty("User-Agent", "COLTON/1.3")
         conn.setRequestProperty("Cache-Control", "no-store")
         return conn
     }
 
+    /** زمن الاستجابة: اتصال دافئ (نفس الاتصال بعد ما اتفتح)، فمفيش مصافحة TLS في الرقم. الأقل من 5 محاولات. */
     private fun measurePing(): Long {
+        openConnection("$BASE/__down?bytes=0").also { c -> c.inputStream.use { it.readBytes() }; c.disconnect() }  // فتح الاتصال فقط
         var best = Long.MAX_VALUE
-        repeat(3) {
+        repeat(5) {
             val start = System.nanoTime()
-            val conn = openConnection("$BASE/__down?bytes=1000")
+            val conn = openConnection("$BASE/__down?bytes=0")
             conn.inputStream.use { it.readBytes() }
             val elapsed = (System.nanoTime() - start) / 1_000_000
             if (elapsed < best) best = elapsed
-            conn.disconnect()
         }
         return best
     }
 
+    /** يحسب الميجابت/ث من البايتات بعد فترة الإحماء فقط وعلى الوقت الفعلي بعدها. */
+    private class Meter(private val warmupMs: Long, private val onProgress: (Float) -> Unit) {
+        val t0 = System.nanoTime()
+        @Volatile var markT = 0L; @Volatile var markBytes = 0L
+        private val total = java.util.concurrent.atomic.AtomicLong()
+        private var lastReport = 0L
+        fun elapsedMs() = (System.nanoTime() - t0) / 1_000_000
+        fun add(n: Long) {
+            val sum = total.addAndGet(n)
+            val e = elapsedMs()
+            if (markT == 0L && e >= warmupMs) { markT = e; markBytes = sum }
+            if (e - lastReport >= 150) { lastReport = e; onProgress(mbps(sum, e)) }
+        }
+        fun bytes() = total.get()
+        fun mbps(sum: Long = total.get(), e: Long = elapsedMs()): Float {
+            if (markT == 0L) return if (e <= 0) 0f else ((sum * 8.0) / (e / 1000.0) / 1e6).toFloat()
+            val dt = (e - markT) / 1000.0
+            return if (dt <= 0.0) 0f else (((sum - markBytes) * 8.0) / dt / 1e6).toFloat()
+        }
+    }
+
     private fun measureDownload(onProgress: (Float) -> Unit): Float {
-        val conn = openConnection("$BASE/__down?bytes=$DOWNLOAD_BYTES")
-        var total = 0L
-        val start = System.nanoTime()
-        var lastReport = 0L
-        conn.inputStream.use { input ->
-            val buffer = ByteArray(64 * 1024)
-            while (true) {
-                val read = input.read(buffer)
-                if (read < 0) break
-                total += read
-                val now = System.nanoTime()
-                val elapsedMs = (now - start) / 1_000_000
-                if (elapsedMs - lastReport >= 150) {
-                    lastReport = elapsedMs
-                    onProgress(bytesToMbps(total, start))
-                }
-                if (elapsedMs >= MAX_DOWNLOAD_MS) break
-            }
+        val meter = Meter(WARMUP_MS, onProgress)
+        val deadline = WARMUP_MS + MEASURE_MS
+        val threads = (1..STREAMS).map {
+            Thread {
+                try {
+                    val buf = ByteArray(128 * 1024)
+                    while (meter.elapsedMs() < deadline && meter.bytes() < DOWN_CAP) {
+                        val conn = openConnection("$BASE/__down?bytes=$DOWN_CHUNK")
+                        conn.inputStream.use { input ->
+                            while (true) {
+                                val n = input.read(buf); if (n < 0) break
+                                meter.add(n.toLong())
+                                if (meter.elapsedMs() >= deadline || meter.bytes() >= DOWN_CAP) break
+                            }
+                        }
+                        conn.disconnect()
+                    }
+                } catch (_: Exception) { }
+            }.also { it.start() }
         }
-        conn.disconnect()
-        return bytesToMbps(total, start)
+        threads.forEach { it.join() }
+        if (meter.bytes() == 0L) throw java.io.IOException("لم يصل أي بيانات")
+        return meter.mbps()
     }
 
+    /** الرفع: كل طلب بجسم ثابت الحجم، والبايتات بتتحسب بعد ما السيرفر يرد، مش لما تتكتب في ذاكرة الجهاز. */
     private fun measureUpload(onProgress: (Float) -> Unit): Float {
-        val conn = openConnection("$BASE/__up")
-        conn.requestMethod = "POST"
-        conn.doOutput = true
-        conn.setChunkedStreamingMode(64 * 1024)  // لا طول ثابت: الإيقاف المبكر عند بطء الاتصال لا يسبب استثناء
-        conn.setRequestProperty("Content-Type", "application/octet-stream")
-
-        var total = 0L
-        val start = System.nanoTime()
-        var lastReport = 0L
-        val chunk = ByteArray(64 * 1024)
-        val out: OutputStream = conn.outputStream
-        out.use {
-            while (total < UPLOAD_BYTES) {
-                val toWrite = minOf(chunk.size.toLong(), UPLOAD_BYTES - total).toInt()
-                it.write(chunk, 0, toWrite)
-                total += toWrite
-                val now = System.nanoTime()
-                val elapsedMs = (now - start) / 1_000_000
-                if (elapsedMs - lastReport >= 150) {
-                    lastReport = elapsedMs
-                    onProgress(bytesToMbps(total, start))
-                }
-                if (elapsedMs >= MAX_UPLOAD_MS) break
-            }
+        val meter = Meter(WARMUP_MS, onProgress)
+        val deadline = WARMUP_MS + MEASURE_MS
+        val body = ByteArray(UP_CHUNK)
+        val threads = (1..STREAMS).map {
+            Thread {
+                try {
+                    while (meter.elapsedMs() < deadline && meter.bytes() < UP_CAP) {
+                        val conn = openConnection("$BASE/__up")
+                        conn.requestMethod = "POST"; conn.doOutput = true
+                        conn.setFixedLengthStreamingMode(UP_CHUNK)
+                        conn.setRequestProperty("Content-Type", "application/octet-stream")
+                        conn.outputStream.use { it.write(body) }
+                        conn.inputStream.use { it.readBytes() }      // رد السيرفر = وصل الجسم كله
+                        meter.add(UP_CHUNK.toLong())
+                        conn.disconnect()
+                    }
+                } catch (_: Exception) { }
+            }.also { it.start() }
         }
-        val result = bytesToMbps(total, start)
-        try { conn.inputStream.readBytes() } catch (_: Exception) { }
-        conn.disconnect()
-        return result
-    }
-
-    private fun bytesToMbps(bytes: Long, startNanos: Long): Float {
-        val elapsedSec = (System.nanoTime() - startNanos) / 1_000_000_000.0
-        if (elapsedSec <= 0.0) return 0f
-        return ((bytes * 8.0) / elapsedSec / 1_000_000.0).toFloat()
+        threads.forEach { it.join() }
+        if (meter.bytes() == 0L) throw java.io.IOException("فشل الرفع")
+        return meter.mbps()
     }
 }

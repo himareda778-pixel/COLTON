@@ -2,6 +2,8 @@ package com.colton.wifimeter
 
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.LinearGradient
+import android.graphics.Shader
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
@@ -22,6 +24,7 @@ class HourChartView @JvmOverloads constructor(
     private var labels: List<String>? = null
     private var trackColor = Color.parseColor("#123E52")
     private var accentColor = Color.parseColor("#29B6D1")
+    private var accent2Color = Color.parseColor("#7CF2E3")
     private var dimColor = Color.parseColor("#9CCBDA")
 
     private val barPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
@@ -47,9 +50,10 @@ class HourChartView @JvmOverloads constructor(
         invalidate()
     }
 
-    fun setColors(track: Int, accent: Int, dim: Int) {
+    fun setColors(track: Int, accent: Int, dim: Int, accent2: Int = accent) {
         trackColor = track
         accentColor = accent
+        accent2Color = accent2
         dimColor = dim
         barPaint.color = withAlpha(accent, 170)
         peakPaint.color = accent
@@ -83,7 +87,16 @@ class HourChartView @JvmOverloads constructor(
             } else {
                 val bh = (v.toFloat() / maxV) * usableH
                 rect.set(cx - barW / 2f, baseline - bh, cx + barW / 2f, baseline)
-                canvas.drawRoundRect(rect, radius, radius, if (v == maxV) peakPaint else barPaint)
+                // عمود متدرج رأسيا من لون الثيم للون الثانوي (تدرجات في كل الثيمات)
+                val paint = if (v == maxV) peakPaint else barPaint
+                paint.shader = LinearGradient(
+                    0f, baseline - bh, 0f, baseline,
+                    accent2Color, accentColor, Shader.TileMode.CLAMP
+                )
+                paint.alpha = if (v == maxV) 255 else 200
+                canvas.drawRoundRect(rect, radius, radius, paint)
+                paint.shader = null
+                paint.alpha = 255
             }
         }
 

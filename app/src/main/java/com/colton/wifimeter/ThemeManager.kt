@@ -30,12 +30,14 @@ object ThemeManager {
         val nameRes: Int,
         val gradA: Int,
         val gradB: Int,
+        val gradC: Int,
         val deep: Int,
         val dark: Int,
         val card: Int,
         val track: Int,
         val accent: Int,
         val accentDark: Int,
+        val accent2: Int,
         val text: Int,
         val textDim: Int,
         val tick: Int
@@ -43,45 +45,45 @@ object ThemeManager {
 
     val palettes = listOf(
         Palette("sea", R.string.theme_sea,
-            Color.parseColor("#06202E"), Color.parseColor("#123E52"),
+            Color.parseColor("#06202E"), Color.parseColor("#123E52"), Color.parseColor("#0E5468"),
             Color.parseColor("#06202E"), Color.parseColor("#0A2E40"),
             Color.parseColor("#0E3A4E"), Color.parseColor("#123E52"),
-            Color.parseColor("#29B6D1"), Color.parseColor("#1E88A8"),
+            Color.parseColor("#29B6D1"), Color.parseColor("#1E88A8"), Color.parseColor("#7CF2E3"),
             Color.parseColor("#EAF6FA"), Color.parseColor("#9CCBDA"),
             Color.parseColor("#3F7288")),
         Palette("midnight", R.string.theme_midnight,
-            Color.parseColor("#0B0D1A"), Color.parseColor("#22284A"),
+            Color.parseColor("#0B0D1A"), Color.parseColor("#22284A"), Color.parseColor("#3A2A6E"),
             Color.parseColor("#0B0D1A"), Color.parseColor("#12162B"),
             Color.parseColor("#181D38"), Color.parseColor("#22284A"),
-            Color.parseColor("#8B7CF6"), Color.parseColor("#6B5CD6"),
+            Color.parseColor("#8B7CF6"), Color.parseColor("#6B5CD6"), Color.parseColor("#6EE7F0"),
             Color.parseColor("#EEEEFC"), Color.parseColor("#A7ABD6"),
             Color.parseColor("#3A4170")),
         Palette("sunset", R.string.theme_sunset,
-            Color.parseColor("#211310"), Color.parseColor("#4A2C22"),
+            Color.parseColor("#211310"), Color.parseColor("#4A2C22"), Color.parseColor("#6E3524"),
             Color.parseColor("#211310"), Color.parseColor("#2E1A15"),
             Color.parseColor("#3A221B"), Color.parseColor("#4A2C22"),
-            Color.parseColor("#FF8A5C"), Color.parseColor("#E06A3D"),
+            Color.parseColor("#FF8A5C"), Color.parseColor("#E06A3D"), Color.parseColor("#FFC46B"),
             Color.parseColor("#FBEEE6"), Color.parseColor("#D9B4A2"),
             Color.parseColor("#6B4536")),
         Palette("emerald", R.string.theme_emerald,
-            Color.parseColor("#071710"), Color.parseColor("#16402C"),
+            Color.parseColor("#071710"), Color.parseColor("#16402C"), Color.parseColor("#1E5C46"),
             Color.parseColor("#071710"), Color.parseColor("#0C241A"),
             Color.parseColor("#113022"), Color.parseColor("#16402C"),
-            Color.parseColor("#3ECF8E"), Color.parseColor("#2AA56D"),
+            Color.parseColor("#3ECF8E"), Color.parseColor("#2AA56D"), Color.parseColor("#9BEFC0"),
             Color.parseColor("#E9F8F0"), Color.parseColor("#9CD3B8"),
             Color.parseColor("#2F5C44")),
         Palette("rose", R.string.theme_rose,
-            Color.parseColor("#1C0E18"), Color.parseColor("#462335"),
+            Color.parseColor("#1C0E18"), Color.parseColor("#462335"), Color.parseColor("#5E2A50"),
             Color.parseColor("#1C0E18"), Color.parseColor("#28131F"),
             Color.parseColor("#341A28"), Color.parseColor("#462335"),
-            Color.parseColor("#F06EA9"), Color.parseColor("#C94E86"),
+            Color.parseColor("#F06EA9"), Color.parseColor("#C94E86"), Color.parseColor("#C9A2FF"),
             Color.parseColor("#FBEBF3"), Color.parseColor("#D8A6C0"),
             Color.parseColor("#5C3649")),
         Palette("gta6", R.string.theme_gta6,
-            Color.parseColor("#170C36"), Color.parseColor("#571A86"),
+            Color.parseColor("#170C36"), Color.parseColor("#571A86"), Color.parseColor("#8A1E9E"),
             Color.parseColor("#170C36"), Color.parseColor("#21104A"),
             Color.parseColor("#2A1557"), Color.parseColor("#3C2070"),
-            Color.parseColor("#FF3CAC"), Color.parseColor("#C9188C"),
+            Color.parseColor("#FF3CAC"), Color.parseColor("#C9188C"), Color.parseColor("#35E0E6"),
             Color.parseColor("#FFF4FB"), Color.parseColor("#C9A9E0"),
             Color.parseColor("#5A3A92"))
     )
@@ -104,10 +106,10 @@ object ThemeManager {
     private val roleByColor: Map<Int, String> by lazy {
         val map = HashMap<Int, String>()
         for (p in palettes) {
-            map[p.gradA] = "gradA"; map[p.gradB] = "gradB"
+            map[p.gradA] = "gradA"; map[p.gradB] = "gradB"; map[p.gradC] = "gradC"
             map[p.deep] = "deep"; map[p.dark] = "dark"; map[p.card] = "card"
             map[p.track] = "track"; map[p.accent] = "accent"
-            map[p.accentDark] = "accentDark"; map[p.text] = "text"
+            map[p.accentDark] = "accentDark"; map[p.accent2] = "accent2"; map[p.text] = "text"
             map[p.textDim] = "textDim"; map[p.tick] = "tick"
         }
         map
@@ -117,7 +119,7 @@ object ThemeManager {
         "gradA" -> p.gradA; "gradB" -> p.gradB
         "deep" -> p.deep; "dark" -> p.dark; "card" -> p.card
         "track" -> p.track; "accent" -> p.accent; "accentDark" -> p.accentDark
-        "text" -> p.text; "textDim" -> p.textDim; else -> p.tick
+        "accent2" -> p.accent2; "text" -> p.text; "textDim" -> p.textDim; else -> p.tick
     }
 
     fun apply(
@@ -132,9 +134,10 @@ object ThemeManager {
         val p = current(activity)
         activity.window.statusBarColor = p.deep
         activity.window.navigationBarColor = p.deep
+        // خلفية الشاشة بتدرج من 3 درجات في كل الثيمات، مش لونين بس
         val gradient = GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
-            intArrayOf(p.gradA, p.gradB)
+            intArrayOf(p.gradA, p.gradB, p.gradC)
         )
         if (p.id == "gta6") {
             // لمسة جيتا 6: ظلال نخيل خفيفة فوق تدرج الليل النيون (رسم أصلي، مش أصول اللعبة)
@@ -153,7 +156,7 @@ object ThemeManager {
         bottomNav.itemIconTintList = ColorStateList(states, colors)
         bottomNav.itemTextColor = ColorStateList(states, colors)
         gauge.setPaletteColors(p.track, p.accent, p.accentDark, p.text, p.textDim, p.tick)
-        hourChart?.setColors(p.track, p.accent, p.textDim)
+        hourChart?.setColors(p.track, p.accent, p.textDim, p.accent2)
     }
 
     private fun recolor(view: View, p: Palette) {
@@ -235,4 +238,10 @@ object ThemeManager {
             container.addView(row)
         }
     }
+
+    /** تدرج العناوين والعناصر المميزة: من لون الثيم للون الثانوي. */
+    fun accentGradient(p: Palette): IntArray = intArrayOf(p.accent, p.accent2)
+
+    /** إطار البطاقات المتدرج: من لون الثيم للون الثانوي. */
+    fun cardStrokeGradient(p: Palette): IntArray = intArrayOf(p.accentDark, p.accent2)
 }

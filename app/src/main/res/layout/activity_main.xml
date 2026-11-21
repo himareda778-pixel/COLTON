@@ -235,11 +235,12 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="14dp"
-                        app:cardBackgroundColor="@color/sea_card"
+                        app:cardBackgroundColor="@android:color/transparent"
                         app:cardCornerRadius="20dp"
                         app:cardElevation="0dp">
 
                         <LinearLayout
+                            android:id="@+id/permissionInner"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:orientation="vertical"
@@ -295,33 +296,23 @@
                             android:orientation="horizontal"
                             android:layout_marginTop="14dp">
 
-                            <com.google.android.material.button.MaterialButton
+                            <androidx.appcompat.widget.AppCompatButton
                                 android:id="@+id/btnModeDay"
-                                style="@style/Widget.Material3.Button.OutlinedButton"
                                 android:layout_width="0dp"
-                                android:layout_height="wrap_content"
+                                android:layout_height="44dp"
                                 android:layout_weight="1"
                                 android:layout_marginEnd="6dp"
                                 android:text="@string/mode_day"
-                                android:textSize="14sp"
-                                android:textColor="@color/sea_accent"
-                                app:strokeColor="@color/sea_accent_dark"
-                                app:strokeWidth="1dp"
-                                app:cornerRadius="14dp" />
+                                android:textSize="14sp" />
 
-                            <com.google.android.material.button.MaterialButton
+                            <androidx.appcompat.widget.AppCompatButton
                                 android:id="@+id/btnModeWeek"
-                                style="@style/Widget.Material3.Button.OutlinedButton"
                                 android:layout_width="0dp"
-                                android:layout_height="wrap_content"
+                                android:layout_height="44dp"
                                 android:layout_weight="1"
                                 android:layout_marginStart="6dp"
                                 android:text="@string/mode_week"
-                                android:textSize="14sp"
-                                android:textColor="@color/sea_accent"
-                                app:strokeColor="@color/sea_accent_dark"
-                                app:strokeWidth="1dp"
-                                app:cornerRadius="14dp" />
+                                android:textSize="14sp" />
                         </LinearLayout>
 
                         <!-- فهرس الأيام / الأسابيع -->
@@ -329,11 +320,12 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="12dp"
-                            app:cardBackgroundColor="@color/sea_card"
+                            app:cardBackgroundColor="@android:color/transparent"
                             app:cardCornerRadius="20dp"
                             app:cardElevation="0dp">
 
                             <LinearLayout
+                                android:id="@+id/selectorInner"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:orientation="vertical"
@@ -380,18 +372,19 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="12dp"
-                            app:cardBackgroundColor="@color/sea_card"
+                            app:cardBackgroundColor="@android:color/transparent"
                             app:cardCornerRadius="20dp"
                             app:cardElevation="0dp">
 
                             <LinearLayout
+                                android:id="@+id/unifiedInner"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:orientation="vertical"
                                 android:padding="20dp">
 
                                 <TextView
-                                    android:id="@+id/tvSelectedRange"
+                                    android:id="@+id/tvCardTitle"
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:textColor="@color/sea_text"
@@ -399,6 +392,15 @@
                                     android:textStyle="bold" />
 
                                 <TextView
+                                    android:id="@+id/tvSelectedRange"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="2dp"
+                                    android:textColor="@color/sea_text_dim"
+                                    android:textSize="12sp" />
+
+                                <TextView
+                                    android:id="@+id/tvTotalLabel"
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:layout_marginTop="6dp"
@@ -414,6 +416,44 @@
                                     android:textColor="@color/sea_accent"
                                     android:textSize="26sp"
                                     android:textStyle="bold" />
+
+                                <!-- حلقة اليوم: قوس متدرج لكل فترة مسجلة بنصيبها من الاستهلاك -->
+                                <FrameLayout
+                                    android:id="@+id/ringContainer"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="14dp">
+
+                                    <com.colton.wifimeter.DayRingView
+                                        android:id="@+id/dayRing"
+                                        android:layout_width="280dp"
+                                        android:layout_height="280dp"
+                                        android:layout_gravity="center" />
+
+                                    <LinearLayout
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:layout_gravity="center"
+                                        android:orientation="vertical"
+                                        android:gravity="center">
+
+                                        <TextView
+                                            android:id="@+id/tvRingTotal"
+                                            android:layout_width="wrap_content"
+                                            android:layout_height="wrap_content"
+                                            android:textColor="@color/sea_accent"
+                                            android:textSize="26sp"
+                                            android:textStyle="bold" />
+
+                                        <TextView
+                                            android:id="@+id/tvRingSub"
+                                            android:layout_width="wrap_content"
+                                            android:layout_height="wrap_content"
+                                            android:layout_marginTop="4dp"
+                                            android:textColor="@color/sea_text_dim"
+                                            android:textSize="11sp" />
+                                    </LinearLayout>
+                                </FrameLayout>
 
                                 <com.colton.wifimeter.HourChartView
                                     android:id="@+id/hourChart"
@@ -436,49 +476,32 @@
                                     android:layout_marginBottom="10dp"
                                     android:background="@color/sea_track" />
 
-                                <!-- الخط الزمني (نمط اليوم): كل فترة تسجيل سطر مضغوط يتفتح ويعرض مداها وتطبيقاتها -->
+                                <!-- نمط اليوم: فترات متتابعة تحت الحلقة + تفاصيل الفترة المختارة -->
                                 <LinearLayout
                                     android:id="@+id/hourBlock"
                                     android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
                                     android:orientation="vertical">
 
-                                    <LinearLayout
+                                    <com.colton.wifimeter.FlowLayout
+                                        android:id="@+id/hourPills"
                                         android:layout_width="match_parent"
                                         android:layout_height="wrap_content"
-                                        android:orientation="horizontal"
-                                        android:gravity="center_vertical">
-
-                                        <TextView
-                                            android:layout_width="0dp"
-                                            android:layout_weight="1"
-                                            android:layout_height="wrap_content"
-                                            android:text="@string/usage_timeline_header"
-                                            android:textColor="@color/sea_text"
-                                            android:textSize="15sp"
-                                            android:textStyle="bold" />
-
-                                        <TextView
-                                            android:id="@+id/tvIntervalCount"
-                                            android:layout_width="wrap_content"
-                                            android:layout_height="wrap_content"
-                                            android:textColor="@color/sea_text_dim"
-                                            android:textSize="11sp" />
-                                    </LinearLayout>
+                                        android:layout_marginTop="2dp" />
 
                                     <TextView
                                         android:layout_width="match_parent"
                                         android:layout_height="wrap_content"
-                                        android:layout_marginTop="2dp"
-                                        android:text="@string/usage_timeline_hint"
+                                        android:layout_marginTop="10dp"
+                                        android:text="@string/usage_ring_hint"
                                         android:textColor="@color/sea_text_dim"
                                         android:textSize="11sp" />
 
                                     <LinearLayout
-                                        android:id="@+id/hourRowsContainer"
+                                        android:id="@+id/hourDetailPanel"
                                         android:layout_width="match_parent"
                                         android:layout_height="wrap_content"
-                                        android:layout_marginTop="8dp"
+                                        android:layout_marginTop="10dp"
                                         android:orientation="vertical" />
                                 </LinearLayout>
 

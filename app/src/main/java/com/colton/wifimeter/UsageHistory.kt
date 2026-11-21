@@ -107,12 +107,27 @@ object UsageHistory {
         return weeks
     }
 
+    private val DAYS_AR = arrayOf("الأحد", "الاتنين", "التلات", "الأربع", "الخميس", "الجمعة", "السبت")
+
+    /** اسم اليوم في الأسبوع بس: «السبت». */
+    fun weekdayName(millis: Long): String {
+        val cal = Calendar.getInstance()
+        cal.timeInMillis = millis
+        return DAYS_AR[cal.get(Calendar.DAY_OF_WEEK) - 1]
+    }
+
+    /** رقم اليوم في الشهر كنص: «21». */
+    fun dayOfMonthLabel(millis: Long): String {
+        val cal = Calendar.getInstance()
+        cal.timeInMillis = millis
+        return cal.get(Calendar.DAY_OF_MONTH).toString()
+    }
+
     /** «الجمعة 20/11» بأرقام لاتينية زي باقي التطبيق. */
     fun dayLabel(millis: Long): String {
         val cal = Calendar.getInstance()
         cal.timeInMillis = millis
-        val days = arrayOf("الأحد", "الاتنين", "التلات", "الأربع", "الخميس", "الجمعة", "السبت")
-        val name = days[cal.get(Calendar.DAY_OF_WEEK) - 1]
+        val name = DAYS_AR[cal.get(Calendar.DAY_OF_WEEK) - 1]
         return "$name ${cal.get(Calendar.DAY_OF_MONTH)}/${cal.get(Calendar.MONTH) + 1}"
     }
 

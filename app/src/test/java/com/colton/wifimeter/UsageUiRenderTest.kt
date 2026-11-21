@@ -78,6 +78,8 @@ class UsageUiRenderTest {
     }
 
     private fun renderToPng(activity: MainActivity, file: File) {
+        // تنفيذ المهام المؤجلة (زي تمرير فهرس الأيام لليوم المختار) قبل الالتقاط
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
         val root: View = activity.findViewById(R.id.drawerLayout)
         // RTL صريح زي ما بيحصل على موبايل عربي (supportsRtl=true في المانيفست)
         root.layoutDirection = View.LAYOUT_DIRECTION_RTL
@@ -131,13 +133,6 @@ class UsageUiRenderTest {
         m.invoke(target)
     }
 
-    @Suppress("UNCHECKED_CAST")
-    private fun expandedHoursOf(activity: MainActivity): MutableSet<Int> {
-        val f = MainActivity::class.java.getDeclaredField("expandedHours")
-        f.isAccessible = true
-        return f.get(activity) as MutableSet<Int>
-    }
-
     @Test
     fun renderUsageDayGta6() {
         val ctx = org.robolectric.RuntimeEnvironment.getApplication()
@@ -167,7 +162,7 @@ class UsageUiRenderTest {
         activity.findViewById<View>(R.id.permissionCard).visibility = View.GONE
         activity.findViewById<View>(R.id.usageDataContainer).visibility = View.VISIBLE
         val day = fixtureDay()
-        expandedHoursOf(activity).add(13)
+        setPrivate(activity, "selectedHour", 13)
         setPrivate(activity, "cachedDay", day)
         callPrivate(activity, "renderDay", day)
         renderToPng(activity, File("/home/sandbox/COLTON/build/uitest/usage-day-gta6-expanded.png"))
@@ -190,5 +185,25 @@ class UsageUiRenderTest {
         setPrivate(activity, "cachedWeek", week)
         callPrivate(activity, "renderWeek", week)
         renderToPng(activity, File("/home/sandbox/COLTON/build/uitest/usage-week-gta6.png"))
+    }
+
+    @Test
+    fun renderUsageDayAllThemes() {
+        val ctx = org.robolectric.RuntimeEnvironment.getApplication()
+        for (palette in ThemeManager.palettes) {
+            ctx.getSharedPreferences("colton_prefs", android.content.Context.MODE_PRIVATE)
+                .edit().putString("theme_id", palette.id).commit()
+            val activity = Robolectric.buildActivity(MainActivity::class.java).create().get()
+            applyThemeDirectly(activity)
+            activity.findViewById<View>(R.id.usageSection).visibility = View.VISIBLE
+            activity.findViewById<View>(R.id.speedSection).visibility = View.GONE
+            activity.findViewById<View>(R.id.permissionCard).visibility = View.GONE
+            activity.findViewById<View>(R.id.usageDataContainer).visibility = View.VISIBLE
+            val day = fixtureDay()
+            setPrivate(activity, "selectedHour", 13)
+            setPrivate(activity, "cachedDay", day)
+            callPrivate(activity, "renderDay", day)
+            renderToPng(activity, File("/home/sandbox/COLTON/build/uitest/usage-day-theme-" + palette.id + ".png"))
+        }
     }
 }

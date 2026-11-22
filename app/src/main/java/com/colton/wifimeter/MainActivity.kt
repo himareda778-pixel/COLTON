@@ -116,9 +116,9 @@ class MainActivity : AppCompatActivity() {
     private fun show() {
         val s = stacks[tab].last()
         title.text = s.title
-        // اسم التطبيق بخط عصري بسيط مثل باقي الواجهة (بلا خط مزخرف)، مع تباعد أحرف خفيف للاسم اللاتيني فقط
-        title.typeface = Fonts.bold(this)
-        if (s.title == "COLTON") { title.letterSpacing = 0.06f; title.textSize = 22f } else { title.letterSpacing = 0f; title.textSize = 20f }
+        // اسم التطبيق بخط Quantico المختار من المستخدم؛ باقي العناوين بخط الواجهة العادي
+        if (s.title == "COLTON") { title.typeface = Fonts.wordmark(this); title.letterSpacing = 0.15f; title.textSize = 21f }
+        else { title.typeface = Fonts.bold(this); title.letterSpacing = 0f; title.textSize = 20f }
         back.visibility = if (stacks[tab].size > 1) View.VISIBLE else View.GONE; menuBtn.visibility = if (stacks[tab].size > 1) View.GONE else View.VISIBLE
         content.removeAllViews()
         val v = s.view(this)

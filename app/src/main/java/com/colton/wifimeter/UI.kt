@@ -15,6 +15,8 @@ import android.widget.*
 object Fonts {
     fun regular(c: Context): Typeface = c.resources.getFont(R.font.plex_regular)
     fun bold(c: Context): Typeface = c.resources.getFont(R.font.plex_bold)
+    /** خط اسم التطبيق: Quantico Bold (ترخيص SIL OFL 1.1) — اختيار المستخدم ٢٢ نوفمبر. */
+    fun wordmark(c: Context): Typeface = c.resources.getFont(R.font.quantico_bold)
 }
 
 val mainHandler = Handler(Looper.getMainLooper())

@@ -37,8 +37,10 @@ class ShotTest {
     private fun shot(a: android.app.Activity, name: String) {
         val v = a.window.decorView; v.measure(View.MeasureSpec.makeMeasureSpec(1170, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(2532, View.MeasureSpec.EXACTLY))
         v.layout(0, 0, 1170, 2532)
-        val bmp = Bitmap.createBitmap(1170, 2532, Bitmap.Config.ARGB_8888); v.draw(Canvas(bmp))
-        if (synthetic) { val c = Canvas(bmp); val pa = android.graphics.Paint().apply { color = android.graphics.Color.RED }; c.drawRect(0f, 2400f, 1170f, 2532f, pa); pa.color = android.graphics.Color.WHITE; pa.textSize = 44f; pa.textAlign = android.graphics.Paint.Align.CENTER; c.drawText("SYNTHETIC TEST DATA - NOT REAL USAGE", 585f, 2480f, pa) }
+        // الشريط الأحمر يُرسم في مساحة إضافية أسفل المحتوى حتى لا يغطي شريط التنقل
+        val extra = if (synthetic) 120 else 0
+        val bmp = Bitmap.createBitmap(1170, 2532 + extra, Bitmap.Config.ARGB_8888); v.draw(Canvas(bmp))
+        if (synthetic) { val c = Canvas(bmp); c.translate(0f, 2532f); val pa = android.graphics.Paint().apply { color = android.graphics.Color.RED }; c.drawRect(0f, 0f, 1170f, 120f, pa); pa.color = android.graphics.Color.WHITE; pa.textSize = 44f; pa.textAlign = android.graphics.Paint.Align.CENTER; c.drawText("SYNTHETIC TEST DATA - NOT REAL USAGE", 585f, 78f, pa) }
         File("/tmp/shots").mkdirs(); File("/tmp/shots/$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
     private fun nav(v: View): BottomNavigationView? { if (v is BottomNavigationView) return v; if (v is android.view.ViewGroup) for (i in 0 until v.childCount) nav(v.getChildAt(i))?.let { return it }; return null }
@@ -168,6 +170,20 @@ class ShotTest {
         Theme.set(RuntimeEnvironment.getApplication(), "sea")
         val a = open()
         shot(a, "u1_home_calm_unit")
+        NetStats.override = null
+    }
+
+    /** لقطة بلغة نظام عربية فعلية حتى يُظهر Formatter وحدة عربية («جيجابايت») وليست GB. */
+    @Test
+    @Config(sdk = [33], qualifiers = "ar-w390dp-h844dp-xxhdpi")
+    fun arabicLocaleUnit() {
+        NetStats.override = Demo(); synthetic = true
+        Theme.set(RuntimeEnvironment.getApplication(), "sea")
+        val a = open()
+        shot(a, "a1_home_ar_locale")
+        fun texts(v: View, o: MutableList<String>) { if (v is android.widget.TextView) o.add(v.text.toString()); if (v is android.view.ViewGroup) for (i in 0 until v.childCount) texts(v.getChildAt(i), o) }
+        val all = mutableListOf<String>(); texts(a.window.decorView, all)
+        org.junit.Assert.assertTrue("Arabic-locale unit visible: $all", all.any { it.contains("بايت") })
         NetStats.override = null
     }
 }

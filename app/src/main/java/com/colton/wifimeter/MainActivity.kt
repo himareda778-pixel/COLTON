@@ -35,7 +35,7 @@ class MainActivity : AppCompatActivity() {
         else { stacks[0].add(HomeScreen()); stacks[1].add(UsageScreen()); stacks[2].add(SpeedScreen()); stacks[3].add(SettingsScreen()) }
         tab = savedInstanceState?.getInt("tab") ?: 0
 
-        root = FrameLayout(this).apply { background = Theme.background(p); layoutDirection = View.LAYOUT_DIRECTION_RTL }
+        root = FrameLayout(this).apply { background = Theme.background(p); layoutDirection = Lang.dir() }
         root.addView(BubblesView(this, p, Theme.animations(this)), ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         if (p.family == "vice") root.addView(android.widget.ImageView(this).apply { setImageResource(R.drawable.bg_palms); alpha = 0.16f; scaleType = android.widget.ImageView.ScaleType.CENTER_CROP }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; fitsSystemWindows = true }

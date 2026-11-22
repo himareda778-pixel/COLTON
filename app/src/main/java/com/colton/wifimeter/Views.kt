@@ -66,14 +66,17 @@ class BarsView(ctx: Context, private val p: Theme.P) : View(ctx) {
         val max = (values.filterNotNull().maxOrNull() ?: 0L).coerceAtLeast(1L)
         val shown = labels.filter { it.isNotEmpty() }
         val span = if (shown.isEmpty()) 1f else n.toFloat() / shown.size
-        val allowed = (bw + gap) * span - gap
+        // الملصق لازم يتسع بين الملصقات وكمان عند حافتي الرسم (المركز على بعد gap+bw/2 من الحافة)
+        val allowed = minOf((bw + gap) * span - gap, 2 * gap + bw)
         txt.textSize = height * 0.1f
         val widest = shown.maxOfOrNull { txt.measureText(it) } ?: 0f
         if (widest > allowed && widest > 0f) txt.textSize = txt.textSize * allowed / widest
+        val rtl = Lang.dir() == View.LAYOUT_DIRECTION_RTL
+        fun barX(i: Int) = if (rtl) width - gap - (i + 1) * bw - i * gap else gap + i * bw + i * gap
         if (line) {
             val path = Path(); var started = false; val pts = ArrayList<PointF>()
             for (i in 0 until n) {
-                val x = width - gap - (i + 1) * bw - i * gap + bw / 2
+                val x = barX(i) + bw / 2
                 rects.add(RectF(x - bw / 2 - gap / 2, 0f, x + bw / 2 + gap / 2, height.toFloat()))
                 val v = values[i]
                 if (v == null) { started = false; if (i < labels.size && labels[i].isNotEmpty()) c.drawText(labels[i], x, height - labelH * 0.25f, txt); continue }
@@ -89,8 +92,8 @@ class BarsView(ctx: Context, private val p: Theme.P) : View(ctx) {
             return
         }
         for (i in 0 until n) {
-            // الاتجاه: العمود الأول على اليمين (RTL)
-            val x = width - gap - (i + 1) * bw - i * gap
+            // الاتجاه: العمود الأول على اليمين في العربية وعلى اليسار في الإنجليزية
+            val x = barX(i)
             val v = values[i]
             val hh = if (v == null) ch * 0.06f else (ch * (v.toFloat() / max)).coerceAtLeast(ch * 0.03f)
             val r = RectF(x, top + ch - hh, x + bw, top + ch)

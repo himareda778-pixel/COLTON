@@ -65,6 +65,16 @@ class ShotTest {
         NetStats.override = null
     }
 
+    @Test fun westShots() {
+        NetStats.override = Demo(); synthetic = true
+        Theme.set(RuntimeEnvironment.getApplication(), "west")
+        val a = open()
+        shot(a, "w1_west_home")
+        val bn = nav(a.window.decorView)!!
+        bn.selectedItemId = 3; settle(); shot(a, "w2_west_settings")
+        NetStats.override = null
+    }
+
     @Test fun menuAndIcon() {
         NetStats.override = Demo(); synthetic = true
         Theme.set(RuntimeEnvironment.getApplication(), "sea_light")

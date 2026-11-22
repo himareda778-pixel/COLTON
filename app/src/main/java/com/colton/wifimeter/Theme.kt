@@ -28,9 +28,11 @@ object Theme {
         P("calm_deep_ocean", "المحيط", c("#F4F9FD"), c("#E6F2FA"), c("#E6F2FA"), c("#3B82A6"), c("#56B4D3"), c("#1E3A5F"), c("#64748B"), flat = true, family = "ocean", dark = false),
         P("sands_dark", "الرمال", c("#15120A"), c("#7C6C3E"), c("#2A241A"), c("#D4BC85"), c("#F0E0B8"), c("#FBF3E8"), c("#CDB8A0"), family = "sands", dark = true),
         P("soft_desert_sands", "الرمال", c("#FAF8F5"), c("#F2ECE1"), c("#F2ECE1"), c("#B08968"), c("#DDB892"), c("#4A3B32"), c("#7F6A5D"), flat = true, family = "sands", dark = false)
+        
+        ,P("west", "غروب الغرب", c("#190507"), c("#8E1A20"), c("#2B0A0E"), c("#E8632F"), c("#F0B45C"), c("#FFF3E8"), c("#E0AE96"), family = "west", dark = true)
     )
     val families: List<String> = all.map { it.family }.distinct()
-    private val enNames = mapOf("sea" to "Sea", "violet" to "Violet", "sunset" to "Sunset", "emerald" to "Emerald", "steel" to "Steel", "vice" to "Vice City", "ocean" to "Ocean", "sands" to "Sands")
+    private val enNames = mapOf("sea" to "Sea", "violet" to "Violet", "sunset" to "Sunset", "emerald" to "Emerald", "steel" to "Steel", "vice" to "Vice City", "ocean" to "Ocean", "sands" to "Sands", "west" to "West Sunset")
     /** اسم السمة بلغة الواجهة الحالية. */
     fun label(p: P): String = if (T.en) enNames[p.family] ?: p.name else p.name
     fun variant(family: String, dark: Boolean): P = all.firstOrNull { it.family == family && it.dark == dark } ?: all[0]

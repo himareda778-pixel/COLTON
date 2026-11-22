@@ -26,6 +26,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        T.load(this)
         p = Theme.current(this)
         window.statusBarColor = p.bgTop; window.navigationBarColor = p.bgBottom
         if (Theme.isLight(p)) { var f = window.decorView.systemUiVisibility or android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR; if (android.os.Build.VERSION.SDK_INT >= 26) f = f or android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR; window.decorView.systemUiVisibility = f }
@@ -38,16 +39,21 @@ class MainActivity : AppCompatActivity() {
         root.addView(BubblesView(this, p, Theme.animations(this)), ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         if (p.family == "vice") root.addView(android.widget.ImageView(this).apply { setImageResource(R.drawable.bg_palms); alpha = 0.16f; scaleType = android.widget.ImageView.ScaleType.CENTER_CROP }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; fitsSystemWindows = true }
-        val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; layoutDirection = View.LAYOUT_DIRECTION_RTL; setPadding(dp(8), dp(6), dp(8), dp(6)) }
-        back = text("›", 30f, Theme.accentText(p), true, Gravity.CENTER).apply { setOnClickListener { pop() }; pressable(); contentDescription = "رجوع" }
-        menuBtn = text("☰", 26f, Theme.accentText(p), true, Gravity.CENTER).apply { contentDescription = "قائمة السمات"; pressable(); setOnClickListener { openMenu() } }
+        val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; layoutDirection = Lang.dir(); setPadding(dp(8), dp(6), dp(8), dp(6)) }
+        back = text("›", 30f, Theme.accentText(p), true, Gravity.CENTER).apply { setOnClickListener { pop() }; pressable(); contentDescription = T.back }
+        menuBtn = text("☰", 26f, Theme.accentText(p), true, Gravity.CENTER).apply { contentDescription = T.themesMenu; pressable(); setOnClickListener { openMenu() } }
         bar.addView(menuBtn, LinearLayout.LayoutParams(dp(48), dp(48)))
         bar.addView(back, LinearLayout.LayoutParams(dp(48), dp(48)))
         title = text("", 20f, p.text, true)
         bar.addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        // زر تبديل لغة الواجهة بين العربية والإنجليزية
+        bar.addView(text(if (T.en) "ع" else "EN", 15f, Theme.accentText(p), true, Gravity.CENTER).apply {
+            contentDescription = if (T.en) T.toArabic else T.toEnglish
+            pressable(); setOnClickListener { Lang.setEn(this@MainActivity, !T.en); recreate() }
+        }, LinearLayout.LayoutParams(dp(48), dp(48)))
         val dk = Theme.isDarkMode(this)
         bar.addView(text(if (dk) "☀" else "☾", 24f, Theme.accentText(p), true, Gravity.CENTER).apply {
-            contentDescription = if (dk) "التبديل إلى الوضع الفاتح" else "التبديل إلى الوضع الداكن"
+            contentDescription = if (dk) T.toLight else T.toDark
             pressable(); setOnClickListener { Theme.setDarkMode(this@MainActivity, !dk); recreate() }
         }, LinearLayout.LayoutParams(dp(48), dp(48)))
         col.addView(bar)
@@ -56,10 +62,10 @@ class MainActivity : AppCompatActivity() {
         navView = BottomNavigationView(this).apply {
             setBackgroundColor(Theme.withAlpha(p.bgTop, 0xEE)); itemIconTintList = tint(); itemTextColor = tint()
             labelVisibilityMode = com.google.android.material.navigation.NavigationBarView.LABEL_VISIBILITY_LABELED
-            menu.add(0, 0, 0, "الرئيسية").setIcon(R.drawable.ic_nav_home)
-            menu.add(0, 1, 1, "الاستهلاك").setIcon(R.drawable.ic_nav_usage)
-            menu.add(0, 2, 2, "السرعة").setIcon(R.drawable.ic_nav_speed)
-            menu.add(0, 3, 3, "الإعدادات").setIcon(R.drawable.ic_nav_settings)
+            menu.add(0, 0, 0, T.home).setIcon(R.drawable.ic_nav_home)
+            menu.add(0, 1, 1, T.usage).setIcon(R.drawable.ic_nav_usage)
+            menu.add(0, 2, 2, T.speed).setIcon(R.drawable.ic_nav_speed)
+            menu.add(0, 3, 3, T.settings).setIcon(R.drawable.ic_nav_settings)
             setItemTextAppearanceActive(R.style.NavText); setItemTextAppearanceInactive(R.style.NavText)
             itemActiveIndicatorColor = ColorStateList.valueOf(Theme.withAlpha(p.accent, 60))
             setOnItemSelectedListener { switchTab(it.itemId); true }
@@ -96,11 +102,11 @@ class MainActivity : AppCompatActivity() {
         layer.addView(scrim, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         val w = minOf(resources.displayMetrics.widthPixels - dp(56), dp(320))
         val panel = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; layoutDirection = View.LAYOUT_DIRECTION_RTL; fitsSystemWindows = true
+            orientation = LinearLayout.VERTICAL; layoutDirection = Lang.dir(); fitsSystemWindows = true
             setPadding(dp(16), dp(24), dp(16), dp(16)); setBackgroundColor(p.card)
-            addView(text("السمات", 20f, p.text, true).apply { setPadding(0, 0, 0, dp(10)) })
+            addView(text(T.themes, 20f, p.text, true).apply { setPadding(0, 0, 0, dp(10)) })
             addView(themeGrid(this@MainActivity, p, 2, w - dp(32)))
-            addView(pill(p, "الإعدادات", filled = false) { root.removeView(layer); selectTab(3) }.apply { (layoutParams as LinearLayout.LayoutParams).topMargin = dp(12) })
+            addView(pill(p, T.settings, filled = false) { root.removeView(layer); selectTab(3) }.apply { (layoutParams as LinearLayout.LayoutParams).topMargin = dp(12) })
         }
         layer.addView(panel, FrameLayout.LayoutParams(w, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.RIGHT))
         if (Theme.animations(this)) { panel.translationX = w.toFloat(); panel.animate().translationX(0f).setDuration(200).start() }
@@ -110,8 +116,9 @@ class MainActivity : AppCompatActivity() {
     private fun show() {
         val s = stacks[tab].last()
         title.text = s.title
-        if (s.title == "COLTON") { title.typeface = androidx.core.content.res.ResourcesCompat.getFont(this, R.font.rye); title.letterSpacing = 0.08f; title.textSize = 24f }
-        else { title.typeface = Fonts.bold(this); title.letterSpacing = 0f; title.textSize = 20f }
+        // اسم التطبيق بخط عصري بسيط مثل باقي الواجهة (بلا خط مزخرف)، مع تباعد أحرف خفيف للاسم اللاتيني فقط
+        title.typeface = Fonts.bold(this)
+        if (s.title == "COLTON") { title.letterSpacing = 0.06f; title.textSize = 22f } else { title.letterSpacing = 0f; title.textSize = 20f }
         back.visibility = if (stacks[tab].size > 1) View.VISIBLE else View.GONE; menuBtn.visibility = if (stacks[tab].size > 1) View.GONE else View.VISIBLE
         content.removeAllViews()
         val v = s.view(this)

@@ -30,6 +30,9 @@ object Theme {
         P("soft_desert_sands", "الرمال", c("#FAF8F5"), c("#F2ECE1"), c("#F2ECE1"), c("#B08968"), c("#DDB892"), c("#4A3B32"), c("#7F6A5D"), flat = true, family = "sands", dark = false)
     )
     val families: List<String> = all.map { it.family }.distinct()
+    private val enNames = mapOf("sea" to "Sea", "violet" to "Violet", "sunset" to "Sunset", "emerald" to "Emerald", "steel" to "Steel", "vice" to "Vice City", "ocean" to "Ocean", "sands" to "Sands")
+    /** اسم السمة بلغة الواجهة الحالية. */
+    fun label(p: P): String = if (T.en) enNames[p.family] ?: p.name else p.name
     fun variant(family: String, dark: Boolean): P = all.firstOrNull { it.family == family && it.dark == dark } ?: all[0]
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("colton", Context.MODE_PRIVATE)

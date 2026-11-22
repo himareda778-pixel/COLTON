@@ -26,7 +26,7 @@ fun Context.dp(v: Int): Int = (v * resources.displayMetrics.density + 0.5f).toIn
 fun Context.text(s: String, sizeSp: Float, color: Int, bold: Boolean = false, gravity: Int = Gravity.START): TextView = TextView(this).apply {
     text = s; setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp); setTextColor(color)
     typeface = if (bold) Fonts.bold(this@text) else Fonts.regular(this@text); this.gravity = gravity
-    layoutDirection = View.LAYOUT_DIRECTION_RTL; textDirection = View.TEXT_DIRECTION_RTL
+    layoutDirection = Lang.dir(); textDirection = Lang.textDir()
 }
 
 fun Context.column(p: Theme.P, pad: Int = 16, card: Boolean = true): LinearLayout = LinearLayout(this).apply {
@@ -49,7 +49,7 @@ fun Context.pill(p: Theme.P, label: String, filled: Boolean = true, onClick: () 
 }
 
 fun Context.row(p: Theme.P, left: String, right: String, onClick: (() -> Unit)? = null): LinearLayout = LinearLayout(this).apply {
-    orientation = LinearLayout.HORIZONTAL; layoutDirection = View.LAYOUT_DIRECTION_RTL
+    orientation = LinearLayout.HORIZONTAL; layoutDirection = Lang.dir()
     setPadding(dp(16), dp(16), dp(16), dp(16)); gravity = Gravity.CENTER_VERTICAL
     background = Theme.cardBg(p, dp(18).toFloat())
     layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 0, 0, dp(10)) }
@@ -59,11 +59,11 @@ fun Context.row(p: Theme.P, left: String, right: String, onClick: (() -> Unit)? 
 }
 
 fun Context.hourRow(p: Theme.P, left: String, right: String, fraction: Float, onClick: () -> Unit): LinearLayout = LinearLayout(this).apply {
-    orientation = LinearLayout.VERTICAL; layoutDirection = View.LAYOUT_DIRECTION_RTL
+    orientation = LinearLayout.VERTICAL; layoutDirection = Lang.dir()
     setPadding(dp(16), dp(14), dp(16), dp(14))
     background = Theme.cardBg(p, dp(18).toFloat())
     layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 0, 0, dp(10)) }
-    val top = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; layoutDirection = View.LAYOUT_DIRECTION_RTL; gravity = Gravity.CENTER_VERTICAL }
+    val top = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; layoutDirection = Lang.dir(); gravity = Gravity.CENTER_VERTICAL }
     top.addView(text(left, 16f, p.text).apply { layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f) })
     top.addView(text(right, 16f, Theme.accentText(p), true))
     addView(top)

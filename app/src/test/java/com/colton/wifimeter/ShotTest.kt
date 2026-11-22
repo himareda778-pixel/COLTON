@@ -148,4 +148,26 @@ class ShotTest {
         }
         NetStats.override = null
     }
+
+    @Test fun englishUi() {
+        NetStats.override = Demo(); synthetic = true
+        Theme.set(RuntimeEnvironment.getApplication(), "sea")
+        Lang.setEn(RuntimeEnvironment.getApplication(), true)
+        val a = open()
+        shot(a, "e1_home_en")
+        val bn = nav(a.window.decorView)!!
+        bn.selectedItemId = 1; settle(); shot(a, "e2_usage_en")
+        bn.selectedItemId = 2; settle(); shot(a, "e3_speed_en")
+        bn.selectedItemId = 3; settle(); shot(a, "e4_settings_en")
+        Lang.setEn(RuntimeEnvironment.getApplication(), false)
+        NetStats.override = null
+    }
+
+    @Test fun calmUnitTypography() {
+        NetStats.override = Demo(); synthetic = true
+        Theme.set(RuntimeEnvironment.getApplication(), "sea")
+        val a = open()
+        shot(a, "u1_home_calm_unit")
+        NetStats.override = null
+    }
 }

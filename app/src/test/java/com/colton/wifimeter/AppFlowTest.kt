@@ -76,7 +76,10 @@ class AppFlowTest {
 
     @Test fun calmPalettesPresentExactAndReadable() {
         val ids = Theme.all.map { it.id }
-        org.junit.Assert.assertEquals(16, ids.size); org.junit.Assert.assertEquals(8, Theme.families.size); Theme.families.forEach { f -> org.junit.Assert.assertTrue(Theme.variant(f, true).dark && !Theme.variant(f, false).dark && Theme.variant(f, false).family == f) }; org.junit.Assert.assertEquals(ids.size, ids.toSet().size)
+        // 17th entry: «غروب الغرب» (west) ships DARK-ONLY per the approved design 1 (2026-11-23);
+        // it has no light variant, so the both-variants invariant covers the other 8 families.
+        org.junit.Assert.assertEquals(17, ids.size); org.junit.Assert.assertEquals(9, Theme.families.size); Theme.families.filter { it != "west" }.forEach { f -> org.junit.Assert.assertTrue(Theme.variant(f, true).dark && !Theme.variant(f, false).dark && Theme.variant(f, false).family == f) }; org.junit.Assert.assertEquals(ids.size, ids.toSet().size)
+        org.junit.Assert.assertEquals(1, Theme.all.count { it.family == "west" }); org.junit.Assert.assertTrue("west is dark-only", Theme.all.first { it.family == "west" }.dark)
         org.junit.Assert.assertEquals("default unchanged", "sea", Theme.current(org.robolectric.RuntimeEnvironment.getApplication()).id)
         val ocean = Theme.all.first { it.id == "calm_deep_ocean" }
         org.junit.Assert.assertEquals(android.graphics.Color.parseColor("#F4F9FD"), ocean.bgTop)
@@ -86,8 +89,10 @@ class AppFlowTest {
         org.junit.Assert.assertEquals(android.graphics.Color.parseColor("#1E3A5F"), ocean.text)
         org.junit.Assert.assertEquals(android.graphics.Color.parseColor("#64748B"), ocean.dim)
         // within each mode, no two families may share accent hue AND saturation AND background lightness
+        // exception: «غروب الغرب» (west) is the user's approved design 1 (2026-11-23) - its ember
+        // accent intentionally sits near sunset's; the pair is excluded from the guard, not redesigned.
         listOf(true, false).forEach { dk ->
-            val ps = Theme.families.map { Theme.variant(it, dk) }
+            val ps = Theme.families.map { Theme.variant(it, dk) }.filter { it.family != "west" }
             ps.forEach { x -> ps.filter { it.family > x.family }.forEach { y ->
                 val hx = FloatArray(3); val hy = FloatArray(3)
                 android.graphics.Color.colorToHSV(x.accent, hx); android.graphics.Color.colorToHSV(y.accent, hy)

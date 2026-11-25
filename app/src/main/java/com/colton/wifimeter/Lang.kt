@@ -91,8 +91,8 @@ object T {
 
     // السرعة
     val ready get() = p("جاهز", "Ready")
-    val statusWifi get() = p("الجهاز متصل بالواي فاي. الاستهلاك المقدَّر للاختبار نحو 200 ميجابايت على الخطوط السريعة (تقدير وليس حدًّا مضمونًا).", "The device is on Wi-Fi. Estimated test usage is about 200 MB on fast links (an estimate, not a guaranteed cap).")
-    val statusMobile get() = p("الجهاز غير متصل بالواي فاي، وسيستهلك الاختبار من باقة الجوال (نحو 200 ميجابايت تقديريًا).", "The device is not on Wi-Fi; the test will use mobile data (about 200 MB, estimated).")
+    val statusWifi get() = p("الجهاز متصل بالواي فاي. الاستهلاك المقدَّر للاختبار حتى نحو 260 ميجابايت على الخطوط السريعة (تقدير وليس حدًّا مضمونًا).", "The device is on Wi-Fi. Estimated test usage is up to about 260 MB on fast links (an estimate, not a guaranteed cap).")
+    val statusMobile get() = p("الجهاز غير متصل بالواي فاي، وسيستهلك الاختبار من باقة الجوال (حتى نحو 260 ميجابايت تقديريًا).", "The device is not on Wi-Fi; the test will use mobile data (up to about 260 MB, estimated).")
     val rowPing get() = p("أقل زمن استجابة HTTP", "Lowest HTTP response time")
     val rowDown get() = p("التنزيل", "Download")
     val rowUp get() = p("الرفع", "Upload")
@@ -111,7 +111,7 @@ object T {
     fun mbpsVal(v: Float) = p("%.1f ميغابت/ث".format(v), "%.1f Mbps".format(v))
     fun lastTestStamp(stamp: String, down: Float, up: Float) = p("$stamp · تنزيل %.1f / رفع %.1f ميغابت/ث".format(down, up), "$stamp · down %.1f / up %.1f Mbps".format(down, up))
     val startTest get() = p("ابدأ الاختبار", "Start test")
-    val mobileDialog get() = p("الجهاز غير متصل بالواي فاي. سيستهلك الاختبار من باقة الجوال نحو 200 ميجابايت تقديريًا. هل تريد المتابعة؟", "The device is not on Wi-Fi. The test will use about 200 MB of mobile data (estimated). Continue?")
+    val mobileDialog get() = p("الجهاز غير متصل بالواي فاي. سيستهلك الاختبار من باقة الجوال حتى نحو 260 ميجابايت تقديريًا. هل تريد المتابعة؟", "The device is not on Wi-Fi. The test will use up to about 260 MB of mobile data (estimated). Continue?")
     val continueBtn get() = p("متابعة", "Continue")
     val cancelBtn get() = p("إلغاء", "Cancel")
 

@@ -21,7 +21,7 @@ object NetStats {
     data class Hour(val start: Long, val end: Long, val bytes: Long?, val state: State, val partial: Boolean = false)
 
     /** total = استعلام واحد لليوم كله. مجموع الساعات = total بالظبط (فروق تراكمية، من غير تقريب ولا عد مزدوج). */
-    data class Day(val start: Long, val hours: List<Hour>, val total: Long?, val bucketMs: Long?) {
+    data class Day(val start: Long, val hours: List<Hour>, val total: Long?, val bucketMs: Long?, val incomplete: Boolean = false) {
         val hasUnavailable: Boolean get() = hours.any { it.state == State.UNAVAILABLE || it.partial }
         /** لو النظام بيقسّم السجل لفترات أطول من ساعة، توزيع الساعات تقريبي (النظام بيوزع الفترة بالتناسب). */
         val coarse: Boolean get() = (bucketMs ?: 0L) > 3_600_000L + 1000
@@ -107,9 +107,12 @@ object NetStats {
         val today = dayStart(now)
         if (start < today) synchronized(cache) { cache[start]?.let { return it } }
         val d = compute(SystemSource(ctx), start, now, cached = true)
-        if (start < today && hasAccess(ctx)) synchronized(cache) { cache[start] = d }
+        if (shouldCache(d, start, today, hasAccess(ctx))) synchronized(cache) { cache[start] = d }
         return d
     }
+
+    /** A past day is cached only when every query behind it succeeded; a transient failure must not freeze «غير متاح» for the day. */
+    fun shouldCache(d: Day, start: Long, today: Long, access: Boolean) = start < today && access && !d.incomplete
 
     fun compute(src: Source, start: Long, now: Long, cached: Boolean = false): Day {
         val access = src.access()
@@ -124,6 +127,7 @@ object NetStats {
         var base: Long? = null            // بداية القياس التراكمي
         var prev = 0L
         var total: Long? = null
+        var incomplete = false
         for (i in 0 until bounds.size - 1) {
             val hs = bounds[i]; val he = bounds[i + 1]
             hours.add(when {
@@ -135,13 +139,13 @@ object NetStats {
                     if (base == null) base = from
                     val upTo = minOf(he, now)
                     val cum = src.total(base!!, upTo)
-                    if (cum == null) Hour(hs, he, null, State.UNAVAILABLE) else {
+                    if (cum == null) { incomplete = true; Hour(hs, he, null, State.UNAVAILABLE) } else {
                         val b = (cum - prev).coerceAtLeast(0L); prev = cum; total = cum
                         Hour(hs, he, b, if (he > now) State.CURRENT else State.RECORDED, partial = first > hs)
                     }
                 }
             })
         }
-        return Day(start, hours, total, if (access && base != null) src.span(base!!, minOf(dayEnd, now)) else null)
+        return Day(start, hours, total, if (access && base != null) src.span(base!!, minOf(dayEnd, now)) else null, incomplete || (access && first == null && start < dayStart(now)))
     }
 }

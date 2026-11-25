@@ -88,3 +88,28 @@ class AdversarialNetStatsTest {
         assertNull("day total must stay null when nothing is honestly measurable", d.total)
     }
 }
+
+class NetStatsCacheTest {
+    private class Src(val failFrom: Long, val failTo: Long) : NetStats.Source {
+        override fun access() = true
+        override fun total(start: Long, end: Long): Long? = if (end in (failFrom + 1)..failTo) null else (end - start) / 1000
+        override fun first(now: Long): Long? = 0L
+        override fun span(start: Long, end: Long): Long? = 3_600_000L
+    }
+    private fun cairoDay(y: Int, m: Int, d: Int): Long {
+        TimeZone.setDefault(TimeZone.getTimeZone("Africa/Cairo"))
+        return Calendar.getInstance().apply { clear(); set(y, m, d, 0, 0) }.timeInMillis
+    }
+
+    @Test fun pastDayWithAFailedQueryIsNotCachedButACleanOneIs() {
+        val start = cairoDay(2026, 10, 20); val now = cairoDay(2026, 10, 22) + 3_600_000L
+        val bad = NetStats.compute(Src(start + 3 * 3_600_000L, start + 4 * 3_600_000L), start, now)
+        assertTrue("a null query marks the day incomplete", bad.incomplete)
+        assertFalse(NetStats.shouldCache(bad, start, NetStats.dayStart(now), true))
+        val good = NetStats.compute(Src(Long.MAX_VALUE - 1, Long.MAX_VALUE), start, now)
+        assertFalse(good.incomplete)
+        assertTrue(NetStats.shouldCache(good, start, NetStats.dayStart(now), true))
+        assertFalse("today is never cached", NetStats.shouldCache(good, NetStats.dayStart(now), NetStats.dayStart(now), true))
+        assertFalse("no access is never cached", NetStats.shouldCache(good, start, NetStats.dayStart(now), false))
+    }
+}

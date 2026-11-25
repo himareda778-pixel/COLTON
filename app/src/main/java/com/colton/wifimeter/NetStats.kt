@@ -146,6 +146,8 @@ object NetStats {
                 }
             })
         }
+        val eng = UsageEngine.day(src, start, now)
+        if (access && eng is UsageEngine.Usage.Bytes) total = eng.bytes
         return Day(start, hours, total, if (access && base != null) src.span(base!!, minOf(dayEnd, now)) else null, incomplete || (access && first == null && start < dayStart(now)))
     }
 }

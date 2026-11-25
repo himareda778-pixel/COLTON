@@ -1,7 +1,6 @@
 package com.colton.wifimeter
 
 import android.content.Context
-import android.text.format.Formatter
 import java.util.Calendar
 
 object Fmt {
@@ -11,30 +10,14 @@ object Fmt {
     private val MONTHS_EN = arrayOf("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December")
     private fun cal(t: Long) = Calendar.getInstance().apply { timeInMillis = t }
 
-    /** العربية: نفس صيغة وحدات النظام (Formatter بتاع أندرويد) عشان الرقم يطابق شاشة الإعدادات. الإنجليزية: صيغة B/KB/MB/GB بسيطة. */
     private fun ltr(s: String) = "\u2066" + s + "\u2069"
-    private val UNITS_EN = arrayOf("B", "KB", "MB", "GB", "TB")
-    private fun formatEn(bytes: Long): String {
-        var v = bytes.toDouble(); var u = 0
-        while (v >= 1024.0 && u < UNITS_EN.lastIndex) { v /= 1024.0; u++ }
-        val num = when {
-            v >= 100 || v == v.toLong().toDouble() -> "%.0f".format(v)
-            v >= 10 -> "%.1f".format(v)
-            else -> "%.2f".format(v)
-        }
-        return "$num ${UNITS_EN[u]}"
-    }
-    fun size(ctx: Context, bytes: Long): String = if (T.en) formatEn(bytes) else ltr(Formatter.formatFileSize(ctx, bytes))
-    fun sizeShort(ctx: Context, bytes: Long): String = if (T.en) formatEn(bytes) else ltr(Formatter.formatShortFileSize(ctx, bytes))
+    /** كل تحويل بايت → نص يمر على Units.format: لغتين وكل الشاشات بنفس القاعدة. */
+    fun size(ctx: Context, bytes: Long): String = Units.format(bytes, Units.base(ctx), T.en).let { if (T.en) it else ltr(it) }
+    fun sizeShort(ctx: Context, bytes: Long): String = size(ctx, bytes)
     fun sizeOrDash(ctx: Context, bytes: Long?): String = if (bytes == null) "—" else size(ctx, bytes)
 
     /** الرقم والوحدة منفصلين للعرض الكبير في الرئيسية: الرقم بارز والوحدة بهدوء. */
-    fun sizeParts(ctx: Context, bytes: Long): Pair<String, String> {
-        if (T.en) { val s = formatEn(bytes); val i = s.lastIndexOf(' '); return s.substring(0, i) to s.substring(i + 1) }
-        val raw = Formatter.formatFileSize(ctx, bytes)
-        val i = raw.lastIndexOf(' ')
-        return if (i < 0) ltr(raw) to "" else ltr(raw.substring(0, i)) to raw.substring(i + 1)
-    }
+    fun sizeParts(ctx: Context, bytes: Long): Pair<String, String> { val (n, u) = Units.parts(bytes, Units.base(ctx), T.en); return (if (T.en) n else ltr(n)) to u }
 
     fun weekday(t: Long) = (if (T.en) DAYS_EN else DAYS_AR)[cal(t).get(Calendar.DAY_OF_WEEK) - 1]
     fun dayNum(t: Long) = cal(t).get(Calendar.DAY_OF_MONTH).toString()

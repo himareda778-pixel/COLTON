@@ -17,8 +17,13 @@ object SpeedTest {
     data class Result(
         val pingMs: Long,
         val downloadMbps: Float,
-        val uploadMbps: Float
+        val uploadMbps: Float,
+        val downloadRuns: List<Float> = listOf(downloadMbps),
+        val uploadRuns: List<Float> = listOf(uploadMbps)
     )
+
+    /** متوسط الجولات الناجحة (صفر أو سالب = جولة فاشلة وتتجاهل). */
+    fun average(runs: List<Float>): Float { val ok = runs.filter { it > 0f }; return if (ok.isEmpty()) 0f else ok.sum() / ok.size }
 
     interface Listener {
         fun onPing(ms: Long)
@@ -30,12 +35,13 @@ object SpeedTest {
 
     private const val BASE = "https://speed.cloudflare.com"
     private const val STREAMS = 4                    // اتصالات متوازية، زي أدوات القياس المعروفة
-    private const val WARMUP_MS = 1_500L             // نتجاهل أول ثانية ونصف (فتح الاتصال وبداية TCP) من الحساب
-    private const val MEASURE_MS = 8_000L            // مدة القياس بعد الإحماء
+    const val RUNS = 3                           // ثلاث جولات ويتحسب المتوسط
+    private const val WARMUP_MS = 1_000L             // نتجاهل أول ثانية ونصف (فتح الاتصال وبداية TCP) من الحساب
+    private const val MEASURE_MS = 4_000L            // مدة القياس بعد الإحماء
     private const val DOWN_CHUNK = 25_000_000        // كل اتصال بينزل قطعة 25 ميجا ويكرر لو خلصت
     private const val UP_CHUNK = 1_000_000           // كل طلب رفع 1 ميجا، والبايتات بتتحسب بعد رد السيرفر
-    private const val DOWN_CAP = 150_000_000L        // سقف الاستهلاك حتى لو الخط سريع جداً
-    private const val UP_CAP = 40_000_000L
+    private const val DOWN_CAP = 60_000_000L        // سقف الاستهلاك حتى لو الخط سريع جداً
+    private const val UP_CAP = 20_000_000L
 
     /** test-only: replaces the network run so UI states can be rendered deterministically */
     var override: ((Listener) -> Unit)? = null
@@ -47,16 +53,13 @@ object SpeedTest {
                 val ping = measurePing()
                 withContext(Dispatchers.Main) { listener.onPing(ping) }
 
-                val download = measureDownload { mbps ->
-                    scope.launch(Dispatchers.Main) { listener.onDownloadProgress(mbps) }
-                }
-
-                val upload = measureUpload { mbps ->
-                    scope.launch(Dispatchers.Main) { listener.onUploadProgress(mbps) }
-                }
+                val downs = ArrayList<Float>()
+                repeat(RUNS) { downs.add(try { measureDownload { mbps -> scope.launch(Dispatchers.Main) { listener.onDownloadProgress(mbps) } } } catch (e: java.io.IOException) { if (it == RUNS - 1 && average(downs) == 0f) throw e; 0f }) }
+                val ups = ArrayList<Float>()
+                repeat(RUNS) { ups.add(try { measureUpload { mbps -> scope.launch(Dispatchers.Main) { listener.onUploadProgress(mbps) } } } catch (e: java.io.IOException) { if (it == RUNS - 1 && average(ups) == 0f) throw e; 0f }) }
 
                 withContext(Dispatchers.Main) {
-                    listener.onDone(Result(ping, download, upload))
+                    listener.onDone(Result(ping, average(downs), average(ups), downs, ups))
                 }
             } catch (e: Exception) {
                 withContext(Dispatchers.Main) {

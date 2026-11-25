@@ -341,6 +341,11 @@ class SettingsScreen : Screen() {
                 listOf("العربية" to false, "English" to true).forEach { (lbl, en) ->
                     addView(a.pill(p, lbl, filled = T.en == en) { if (T.en != en) { Lang.setEn(a, en); a.recreate() } }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(a.dp(3), 0, a.dp(3), 0) })
                 } })
+            addView(a.text(if (T.en) "Units" else "الوحدات", 17f, p.text, true).apply { setPadding(0, a.dp(14), 0, a.dp(6)) })
+            addView(LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; layoutDirection = Lang.dir()
+                listOf((if (T.en) "1024 (like Settings)" else "١٠٢٤ (زي الإعدادات)") to false, (if (T.en) "1000 (decimal)" else "١٠٠٠ (عشري)") to true).forEach { (lbl, si) ->
+                    addView(a.pill(p, lbl, filled = (Units.base(a) == Units.SI) == si) { Units.setSi(a, si); a.recreate() }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(a.dp(4), 0, a.dp(4), 0) })
+                } })
             addView(a.text(T.motion, 17f, p.text, true).apply { setPadding(0, a.dp(14), 0, a.dp(6)) })
             addView(LinearLayout(a).apply {
                 orientation = LinearLayout.HORIZONTAL; layoutDirection = Lang.dir(); gravity = Gravity.CENTER_VERTICAL

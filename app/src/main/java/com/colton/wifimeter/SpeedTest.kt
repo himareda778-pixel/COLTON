@@ -19,7 +19,8 @@ object SpeedTest {
         val downloadMbps: Float,
         val uploadMbps: Float,
         val downloadRuns: List<Float> = listOf(downloadMbps),
-        val uploadRuns: List<Float> = listOf(uploadMbps)
+        val uploadRuns: List<Float> = listOf(uploadMbps),
+        val jitterMs: Long = 0L
     )
 
     /** متوسط الجولات الناجحة (صفر أو سالب = جولة فاشلة وتتجاهل). */
@@ -50,7 +51,7 @@ object SpeedTest {
         override?.let { it(listener); return }
         scope.launch(Dispatchers.IO) {
             try {
-                val ping = measurePing()
+                val pings = measurePings(); val ping = pings.minOrNull() ?: 0L; val jitter = Jitter.of(pings)
                 withContext(Dispatchers.Main) { listener.onPing(ping) }
 
                 val downs = ArrayList<Float>()
@@ -59,7 +60,7 @@ object SpeedTest {
                 repeat(RUNS) { ups.add(try { measureUpload { mbps -> scope.launch(Dispatchers.Main) { listener.onUploadProgress(mbps) } } } catch (e: java.io.IOException) { if (it == RUNS - 1 && average(ups) == 0f) throw e; 0f }) }
 
                 withContext(Dispatchers.Main) {
-                    listener.onDone(Result(ping, average(downs), average(ups), downs, ups))
+                    listener.onDone(Result(ping, average(downs), average(ups), downs, ups, jitter))
                 }
             } catch (e: Exception) {
                 withContext(Dispatchers.Main) {
@@ -79,17 +80,17 @@ object SpeedTest {
     }
 
     /** زمن الاستجابة: اتصال دافئ (نفس الاتصال بعد ما اتفتح)، فمفيش مصافحة TLS في الرقم. الأقل من 5 محاولات. */
-    private fun measurePing(): Long {
+    private fun measurePings(): List<Long> {
         openConnection("$BASE/__down?bytes=0").also { c -> c.inputStream.use { it.readBytes() }; c.disconnect() }  // فتح الاتصال فقط
-        var best = Long.MAX_VALUE
+        val all = ArrayList<Long>()
         repeat(5) {
             val start = System.nanoTime()
             val conn = openConnection("$BASE/__down?bytes=0")
             conn.inputStream.use { it.readBytes() }
             val elapsed = (System.nanoTime() - start) / 1_000_000
-            if (elapsed < best) best = elapsed
+            all.add(elapsed)
         }
-        return best
+        return all
     }
 
     /** يحسب الميجابت/ث من البايتات بعد فترة الإحماء فقط وعلى الوقت الفعلي بعدها. */

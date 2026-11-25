@@ -17,6 +17,7 @@ object T {
     var en = false
     fun load(ctx: Context) { en = Lang.isEn(ctx) }
     private fun p(ar: String, en: String) = if (T.en) en else ar
+    fun t(ar: String, en: String) = if (T.en) en else ar
 
     // شريط التنقل والعناوين
     val home get() = p("الرئيسية", "Home")

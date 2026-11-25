@@ -19,7 +19,7 @@ abstract class Screen {
     abstract fun view(a: MainActivity): View
 }
 
-private fun wrap(a: MainActivity, body: LinearLayout.() -> Unit): View = ScrollView(a).apply {
+internal fun wrap(a: MainActivity, body: LinearLayout.() -> Unit): View = ScrollView(a).apply {
     isFillViewport = false
     addView(LinearLayout(a).apply {
         orientation = LinearLayout.VERTICAL; layoutDirection = Lang.dir()
@@ -306,9 +306,10 @@ class SpeedScreen : Screen() {
                     override fun onUploadProgress(mbps: Float) { valueOf(up).text = T.mbpsVal(mbps); phase(T.upPhase, mbps) }
                     override fun onDone(result: SpeedTest.Result) {
                         running = false; btn.alpha = 1f; btn.text = T.retest; status.text = T.testDone
-                        valueOf(ping).text = T.msVal(result.pingMs); valueOf(down).text = T.mbpsVal(result.downloadMbps); valueOf(up).text = T.mbpsVal(result.uploadMbps)
+                        valueOf(ping).text = T.msVal(result.pingMs) + " ±" + result.jitterMs; valueOf(down).text = T.mbpsVal(result.downloadMbps); valueOf(up).text = T.mbpsVal(result.uploadMbps)
                         ring.big = "%.1f".format(result.downloadMbps); ring.small = T.downPhase; ring.fraction = (result.downloadMbps / 200f).coerceIn(0f, 1f)
                         val c = Calendar.getInstance(); val stamp = "${Fmt.shortDay(c.timeInMillis)} ${Fmt.hour(c.timeInMillis)}"
+                        SpeedHistory.add(a, SpeedHistory.Entry(System.currentTimeMillis(), result.pingMs, result.jitterMs, result.downloadMbps, result.uploadMbps, onWifi))
                         prefs.edit().putString("last_speed", T.lastTestStamp(stamp, result.downloadMbps, result.uploadMbps)).apply()
                         last.text = T.lastTestPrefix + prefs.getString("last_speed", "")
                     }
@@ -320,6 +321,7 @@ class SpeedScreen : Screen() {
                 if (onWifi) go() else run { if (confirming) return@pill; confirming = true; AlertDialog.Builder(a).setMessage(T.mobileDialog).setPositiveButton(T.continueBtn) { _, _ -> go() }.setNegativeButton(T.cancelBtn, null).setOnDismissListener { confirming = false }.show() }
             }
             addView(btn); addView(last)
+            addView(a.pill(p, T.t("المراقبة الحية والسجل", "Live monitor and history"), filled = false) { a.push(LiveScreen()) })
         }
     }
 }

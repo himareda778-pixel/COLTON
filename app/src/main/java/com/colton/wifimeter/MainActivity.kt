@@ -88,12 +88,6 @@ class MainActivity : AppCompatActivity() {
     fun selectTab(i: Int) { navView.selectedItemId = i }
     fun push(s: Screen) { stacks[tab].add(s); show() }
     fun pop() { if (stacks[tab].size > 1) { stacks[tab].removeAt(stacks[tab].size - 1); show() } }
-    /** يفتح يوم في تبويب الاستهلاك. replace=true لما بنتنقل بين الأيام من غير ما نكدّس شاشات. */
-    fun openUsageDay(day: Long, replace: Boolean = false) {
-        if (tab != 1) { tab = 1; navView.menu.getItem(1).isChecked = true }
-        if (replace && stacks[1].size > 1) stacks[1].removeAt(stacks[1].size - 1)
-        stacks[1].add(DayScreen(day)); show()
-    }
 
     /** قائمة جانبية تفتح من اليمين (زر الثلاث شرطات): السمات واختصار الإعدادات. */
     private fun openMenu() {

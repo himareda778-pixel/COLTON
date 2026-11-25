@@ -25,21 +25,21 @@ class AppFlowTest {
         for (i in 0..3) { bn.selectedItemId = i; settle() }
         bn.selectedItemId = 1; settle()
         val today = NetStats.dayStart(System.currentTimeMillis())
-        a.openUsageDay(today); settle()
-        a.push(HourScreen(NetStats.day(a, today), 0)); settle()
         a.push(VerifyScreen()); settle()
-        a.pop(); a.pop(); a.pop(); settle()
+        a.pop(); settle()
     }
 
-    @Test fun drilledInScreenSurvivesModeToggle() {
-        fun has(v: android.view.View, txt: String): Boolean = (v is android.widget.TextView && v.text.toString() == txt) || (v is android.view.ViewGroup && (0 until v.childCount).any { has(v.getChildAt(it), txt) })
+    @Test fun usageTabShowsSlotsAndKeepsChoiceAcrossRecreate() {
+        fun has(v: android.view.View, txt: String): Boolean = (v is android.widget.TextView && v.text.toString().contains(txt)) || (v is android.view.ViewGroup && (0 until v.childCount).any { has(v.getChildAt(it), txt) })
+        NetStats.override = object : NetStats.Source { override fun access() = true; override fun total(s: Long, e: Long): Long? = (e - s) / 1000; override fun first(n: Long): Long? = 0L; override fun span(s: Long, e: Long): Long? = 3_600_000L }
         val c = Robolectric.buildActivity(MainActivity::class.java).setup(); settle()
-        val a = c.get()
-        a.openUsageDay(NetStats.dayStart(System.currentTimeMillis())); settle()
-        assertTrue(has(a.window.decorView, "تفاصيل اليوم"))
+        val a = c.get(); Slots.save(a, Slots.preset(3))
+        findBottomNav(a.window.decorView)!!.selectedItemId = 1; settle()
+        assertTrue(has(a.window.decorView, "3"))
         Theme.setDarkMode(a, !Theme.isDarkMode(a))
         val a2 = c.recreate().get(); settle()
-        assertTrue("detail kept after recreate", has(a2.window.decorView, "تفاصيل اليوم"))
+        assertEquals(Slots.preset(3), Slots.load(a2))
+        NetStats.override = null
     }
 
     @Test fun themesAllApply() {

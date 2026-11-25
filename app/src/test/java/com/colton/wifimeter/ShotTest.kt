@@ -57,9 +57,8 @@ class ShotTest {
         // أسبوع
         bn.selectedItemId = 1
         val today = NetStats.dayStart(System.currentTimeMillis())
-        a.openUsageDay(today); settle(); shot(a, "3_day")
-        a.push(HourScreen(NetStats.day(a, today, System.currentTimeMillis()), 10)); settle(); shot(a, "4_hour")
-        a.pop(); a.push(VerifyScreen()); settle(); shot(a, "4b_readings")
+        settle(); shot(a, "3_day")
+        a.push(VerifyScreen()); settle(); shot(a, "4b_readings")
         bn.selectedItemId = 2; settle(); shot(a, "5_speed")
         bn.selectedItemId = 3; settle(); shot(a, "6_settings")
         NetStats.override = null
@@ -103,7 +102,7 @@ class ShotTest {
         val a = open(); val bn = nav(a.window.decorView)!!; bn.selectedItemId = 1; settle()
         // زر «الأسبوع»: أول ابن فيه الـ segmented
         fun findText(v: View, t: String): View? { if (v is android.widget.TextView && v.text.toString() == t) return v; if (v is android.view.ViewGroup) for (i in 0 until v.childCount) findText(v.getChildAt(i), t)?.let { return it }; return null }
-        findText(a.window.decorView, "الأسبوع")!!.performClick(); settle(); shot(a, "7_week")
+        findText(a.window.decorView, "3 س")!!.performClick(); settle(); shot(a, "7_slots_3h")
         NetStats.override = null
     }
 
@@ -116,7 +115,7 @@ class ShotTest {
         NetStats.override = object : NetStats.Source { override fun access() = true; override fun total(s: Long, e: Long): Long? = 0L; override fun first(n: Long): Long? = null; override fun span(s: Long, e: Long): Long? = null }
         a = open(); shot(a, "9_no_records_home")
         val b2 = nav(a.window.decorView)!!; b2.selectedItemId = 1; settle()
-        a.openUsageDay(NetStats.dayStart(System.currentTimeMillis())); settle(); shot(a, "9b_no_records_day")
+        settle(); shot(a, "9b_no_records_day")
         NetStats.override = null
     }
 

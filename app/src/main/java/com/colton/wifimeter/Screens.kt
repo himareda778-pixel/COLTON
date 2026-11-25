@@ -40,6 +40,24 @@ private fun accessCard(a: MainActivity, p: Theme.P): View = a.column(p).apply {
     addView(a.pill(p, T.accessBtn) { a.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) })
 }
 
+private fun slotRows(a: MainActivity, p: Theme.P, l: LinearLayout, r: Slots.Result) {
+    val mx = (r.slots.mapNotNull { it.bytes }.maxOrNull() ?: 1L).coerceAtLeast(1L)
+    r.slots.forEachIndexed { i, s ->
+        val right = when (s.state) {
+            Slots.State.FUTURE -> T.notStarted
+            Slots.State.CURRENT -> Fmt.sizeOrDash(a, s.bytes) + T.inProgress
+            else -> Fmt.sizeOrDash(a, s.bytes) + (if (s.partial) T.partialMark else "") + (if (i == r.top) (if (T.en) "  ▲ highest" else "  ▲ الأعلى") else "")
+        }
+        l.addView(a.hourRow(p, Fmt.hourRange(s.start, s.end), right, (s.bytes ?: 0L).toFloat() / mx) { })
+    }
+}
+
+private fun slotBars(a: MainActivity, p: Theme.P, r: Slots.Result, h: Int): BarsView = BarsView(a, p).apply {
+    values = r.slots.map { it.bytes }
+    labels = r.slots.map { Fmt.hour(it.start).replace(" ", "") }
+    selected = r.top
+}
+
 class HomeScreen : Screen() {
     override val title get() = "COLTON"
     override fun view(a: MainActivity): View {
@@ -47,7 +65,6 @@ class HomeScreen : Screen() {
         return wrap(a) {
             if (!NetStats.hasAccess(a)) { addView(accessCard(a, p)); return@wrap }
             val ring = RingView(a, p, Theme.animations(a)).apply { big = ""; small = "" }
-            // الرقم كبير وبارز، وكلمة الوحدة (مثل «جيجابايت») بخط أصغر هادئ تحته
             val bigNum = a.text("…", 40f, p.text, true)
             val bigUnit = a.text("", 15f, Theme.dimText(p)).apply { setPadding(a.dp(2), 0, a.dp(2), 0) }
             val sub = a.text(T.homeToday, 14f, Theme.dimText(p))
@@ -65,32 +82,23 @@ class HomeScreen : Screen() {
             })
             val cards = a.column(p, pad = 0, card = false); addView(cards)
             val now = System.currentTimeMillis(); val today = NetStats.dayStart(now)
+            val starts = Slots.load(a)
             bg {
                 val d = NetStats.day(a, today)
-                val wk = NetStats.weekStart(now)
-                val week = (0 until 7).map { NetStats.day(a, NetStats.addDays(wk, it)) }
+                val r = Slots.group(d, starts)
                 ui {
                     val t = d.total
                     if (t == null) { bigNum.text = "—"; bigUnit.text = "" } else { val (n, u) = Fmt.sizeParts(a, t); bigNum.text = n; bigUnit.text = u }
                     ring.fraction = if (t == null) 0f else t.toFloat() / Theme.goal(a)
                     note.text = if (t == null) T.homeNoRecord else T.ofGoal(Fmt.size(a, Theme.goal(a)))
-                    val wt = week.mapNotNull { it.total }.let { if (it.isEmpty()) null else it.sum() }
-                    cards.addView(a.row(p, T.weekTotal, Fmt.sizeOrDash(a, wt)))
-                    val last = d.hours.lastOrNull { it.bytes != null }
-                    if (last != null) cards.addView(a.row(p, T.lastHour(Fmt.hourRange(last.start, last.end)), Fmt.size(a, last.bytes!!)))
-                    val hb = BarsView(a, p); hb.values = d.hours.map { it.bytes }
-                    hb.labels = d.hours.mapIndexed { i, h -> if (i % 4 == 0) Fmt.hour(h.start).replace(" ", "") else "" }
-                    hb.onPick = { i -> a.push(HourScreen(d, i)) }
+                    if (r.top >= 0) { val s = r.slots[r.top]; cards.addView(a.row(p, if (T.en) "Highest slot" else "أعلى فترة", Fmt.hourRange(s.start, s.end) + ": " + Fmt.size(a, s.bytes!!))) }
                     cards.addView(a.column(p).apply {
-                        addView(a.text(T.todayByHour, 15f, Theme.dimText(p))); addView(hb, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, a.dp(150)))
+                        addView(a.text(if (T.en) "Today by time slot" else "اليوم حسب فترات اليوم", 15f, Theme.dimText(p)))
+                        addView(slotBars(a, p, r, 0), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, a.dp(150)))
                     })
-                    val wb = BarsView(a, p); val wdays = (0 until 7).map { NetStats.addDays(wk, it) }
-                    wb.labels = wdays.map { Fmt.weekday(it) }; wb.values = week.map { it.total }
-                    wb.onPick = { i -> a.openUsageDay(wdays[i]) }
-                    cards.addView(a.column(p).apply {
-                        addView(a.text(T.thisWeek, 14f, Theme.dimText(p))); addView(wb, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, a.dp(130)))
-                    })
-                    cards.addView(a.pill(p, T.dayDetailsByHour) { a.openUsageDay(today) })
+                    val rows = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }; cards.addView(rows)
+                    slotRows(a, p, rows, r)
+                    cards.addView(a.pill(p, if (T.en) "Slots, other days and export" else "الفترات وأيام أخرى والتصدير") { a.selectTab(1) })
                     cards.addView(a.pill(p, T.speedTest, filled = false) { a.selectTab(2) })
                 }
             }
@@ -100,8 +108,7 @@ class HomeScreen : Screen() {
 
 class UsageScreen : Screen() {
     override val title get() = T.usage
-    private var mode = 0
-    private var anchor = System.currentTimeMillis()
+    private var day = NetStats.dayStart(System.currentTimeMillis())
     override fun view(a: MainActivity): View {
         val p = Theme.current(a)
         val host = FrameLayout(a)
@@ -109,169 +116,51 @@ class UsageScreen : Screen() {
             host.removeAllViews()
             host.addView(wrap(a) {
                 if (!NetStats.hasAccess(a)) { addView(accessCard(a, p)); return@wrap }
-                val seg = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; layoutDirection = Lang.dir() }
-                listOf(T.month, T.week).forEachIndexed { i, s ->
-                    seg.addView(a.pill(p, s, filled = mode == i) { mode = i; render() }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(a.dp(3), 0, a.dp(3), 0) })
+                val now = System.currentTimeMillis(); val today = NetStats.dayStart(now)
+                val starts = Slots.load(a)
+                addView(a.text(if (T.en) "Slot length" else "طول الفترة", 15f, Theme.dimText(p)))
+                addView(LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; layoutDirection = Lang.dir()
+                    Slots.PRESETS.forEach { h ->
+                        addView(a.pill(p, "$h" + (if (T.en) "h" else " س"), filled = Slots.presetOf(starts) == h) { Slots.save(a, Slots.preset(h)); render() },
+                            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(a.dp(2), 0, a.dp(2), 0) })
+                    } })
+                addView(a.pill(p, if (Slots.presetOf(starts) == null) (if (T.en) "Custom (on)" else "مخصص (مفعّل)") else (if (T.en) "Custom slots" else "فترات مخصصة"), filled = Slots.presetOf(starts) == null) {
+                    val labels = (1..23).map { Fmt.hour(day + it * 3_600_000L) }.toTypedArray()
+                    val checked = BooleanArray(23) { (it + 1) in starts }
+                    AlertDialog.Builder(a).setTitle(if (T.en) "Where does a new slot start?" else "كل فترة جديدة تبدأ من أنهي ساعة؟")
+                        .setMultiChoiceItems(labels, checked) { _, i, c -> checked[i] = c }
+                        .setPositiveButton(T.t("حفظ", "Save")) { _, _ -> Slots.save(a, (1..23).filter { checked[it - 1] }); render() }
+                        .setNegativeButton(T.cancelBtn, null).show()
+                })
+                addView(LinearLayout(a).apply {
+                    orientation = LinearLayout.HORIZONTAL; layoutDirection = Lang.dir(); gravity = Gravity.CENTER_VERTICAL
+                    setPadding(0, a.dp(6), 0, a.dp(6))
+                    addView(a.pill(p, "›", filled = false) { day = NetStats.addDays(day, -1); render() }, LinearLayout.LayoutParams(a.dp(56), ViewGroup.LayoutParams.WRAP_CONTENT))
+                    addView(a.text(Fmt.fullDay(day), 18f, p.text, true, Gravity.CENTER), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                    addView(a.pill(p, "‹", filled = false) { if (day < today) { day = NetStats.addDays(day, 1); render() } }, LinearLayout.LayoutParams(a.dp(56), ViewGroup.LayoutParams.WRAP_CONTENT).apply { })
+                })
+                val total = a.text(T.reading, 16f, Theme.accentText(p), true, Gravity.CENTER); addView(total)
+                val note = a.text("", 13f, Theme.dimText(p), gravity = Gravity.CENTER); addView(note)
+                val chart = FrameLayout(a); addView(chart, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, a.dp(170)).apply { setMargins(0, a.dp(8), 0, a.dp(8)) })
+                val list = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }; addView(list)
+                val shown = day
+                bg {
+                    val d = NetStats.day(a, shown)
+                    val r = Slots.group(d, starts)
+                    ui {
+                        total.text = d.total?.let { T.dayTotal(Fmt.size(a, it)) } ?: T.noDayData
+                        note.text = (if (d.hasUnavailable) T.noteUnavailable else "") + (if (d.coarse) T.noteCoarse else T.noteSumOk)
+                        chart.addView(slotBars(a, p, r, 0), ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                        slotRows(a, p, list, r)
+                        val ver = runCatching { a.packageManager.getPackageInfo(a.packageName, 0).versionName }.getOrNull() ?: ""
+                        list.addView(a.pill(p, T.t("مشاركة تقرير اليوم", "Share day report"), filled = false) {
+                            a.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, "COLTON usage").putExtra(Intent.EXTRA_TEXT, Slots.report(a, r, ver)), T.t("تصدير", "Export")))
+                        })
+                    }
                 }
-                addView(seg)
-                if (mode == 0) month(a, p, this) { render() } else week(a, p, this) { render() }
             })
         }
         render(); return host
-    }
-
-    private fun nav(a: MainActivity, p: Theme.P, l: LinearLayout, title: String, prev: () -> Unit, next: () -> Unit) {
-        l.addView(LinearLayout(a).apply {
-            orientation = LinearLayout.HORIZONTAL; layoutDirection = Lang.dir(); gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, a.dp(6), 0, a.dp(6))
-            addView(a.pill(p, "›", filled = false) { prev() }, LinearLayout.LayoutParams(a.dp(56), ViewGroup.LayoutParams.WRAP_CONTENT))
-            addView(a.text(title, 18f, p.text, true, Gravity.CENTER), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            addView(a.pill(p, "‹", filled = false) { next() }, LinearLayout.LayoutParams(a.dp(56), ViewGroup.LayoutParams.WRAP_CONTENT))
-        })
-    }
-
-    private fun month(a: MainActivity, p: Theme.P, l: LinearLayout, redraw: () -> Unit) {
-        val ms = NetStats.monthStart(anchor)
-        nav(a, p, l, Fmt.monthYear(ms), { anchor = NetStats.addMonths(ms, -1); redraw() }, { anchor = NetStats.addMonths(ms, 1); redraw() })
-        val total = a.text(T.reading, 17f, p.text, true, gravity = Gravity.CENTER)
-        val diff = a.text("", 12f, Theme.dimText(p), gravity = Gravity.CENTER)
-        l.addView(a.column(p).apply { addView(total); addView(diff) })
-        val grid = GridLayout(a).apply { columnCount = 7; layoutDirection = Lang.dir(); setPadding(0, a.dp(8), 0, 0) }
-        l.addView(grid)
-        val names = T.weekdaysShort
-        val cellW = (a.resources.displayMetrics.widthPixels - a.dp(32)) / 7
-        names.forEach { grid.addView(a.text(it, 14f, Theme.dimText(p), gravity = Gravity.CENTER), GridLayout.LayoutParams().apply { width = cellW }) }
-        val cal = Calendar.getInstance().apply { timeInMillis = ms }
-        val lead = (cal.get(Calendar.DAY_OF_WEEK) - Calendar.SATURDAY + 7) % 7
-        repeat(lead) { grid.addView(View(a), GridLayout.LayoutParams().apply { width = cellW; height = 1 }) }
-        val days = ArrayList<Long>(); var d = ms; val end = NetStats.addMonths(ms, 1)
-        while (d < end) { days.add(d); d = NetStats.addDays(d, 1) }
-        val cells = HashMap<Long, TextView>()
-        days.forEach { day ->
-            val tv = a.text("${Fmt.dayNum(day)}\n…", 14f, p.text, true, gravity = Gravity.CENTER).apply {
-                setPadding(a.dp(2), a.dp(4), a.dp(2), a.dp(4)); background = Theme.cardBg(p, a.dp(12).toFloat(), false); setLineSpacing(0f, 0.95f); includeFontPadding = false; maxLines = 2; setAutoSizeTextTypeUniformWithConfiguration(9, 14, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
-                isClickable = true; setOnClickListener { a.openUsageDay(day) }; pressable()
-            }
-            cells[day] = tv
-            grid.addView(tv, GridLayout.LayoutParams().apply { width = cellW - a.dp(4); height = a.dp(64); setMargins(a.dp(2), a.dp(2), a.dp(2), a.dp(2)) })
-        }
-        val now = System.currentTimeMillis()
-        bg {
-            val res = days.map { it to if (it > now) null else NetStats.day(a, it) }
-            val max = res.mapNotNull { it.second?.total }.maxOrNull()?.coerceAtLeast(1L) ?: 1L
-            ui {
-                var sum = 0L; var any = false
-                res.forEach { (day, dd) ->
-                    val tv = cells[day]!!; val t = dd?.total
-                    if (t != null) { sum += t; any = true }
-                    tv.text = "${Fmt.dayNum(day)}\n" + (if (day > now) "" else if (t == null) "—" else Fmt.sizeShort(a, t).replace(' ', ' '))
-                    if (t != null) { val fillC = Theme.withAlpha(p.accent, 40 + (170 * t / max).toInt()); tv.background = Theme.cardBg(p, a.dp(10).toFloat(), false).also { it.setColor(fillC); it.cornerRadius = a.dp(12).toFloat() }; tv.setTextColor(Theme.onFill(p, Theme.over(fillC, p.card))) }
-                }
-                total.text = if (any) T.daysSum(Fmt.size(a, sum)) else T.noMonthData
-                bg {
-                    val first = NetStats.firstRecorded(a)
-                    val whole = if (first == null) null else NetStats.rawTotal(a, maxOf(ms, first), minOf(end, now))
-                    ui { if (whole != null && any) diff.text = T.monthWhole(Fmt.size(a, whole), Fmt.size(a, kotlin.math.abs(whole - sum))) }
-                }
-            }
-        }
-    }
-
-    private fun week(a: MainActivity, p: Theme.P, l: LinearLayout, redraw: () -> Unit) {
-        val ws = NetStats.weekStart(anchor)
-        nav(a, p, l, "${Fmt.shortDay(ws)} - ${Fmt.shortDay(NetStats.addDays(ws, 6))}", { anchor = NetStats.addDays(ws, -7); redraw() }, { anchor = NetStats.addDays(ws, 7); redraw() })
-        val total = a.text(T.reading, 15f, Theme.dimText(p), gravity = Gravity.CENTER); l.addView(total)
-        val bars = BarsView(a, p); l.addView(bars, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, a.dp(180)).apply { setMargins(0, a.dp(8), 0, a.dp(8)) })
-        val list = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }; l.addView(list)
-        val days = (0 until 7).map { NetStats.addDays(ws, it) }
-        bars.labels = days.map { Fmt.weekday(it) }
-        bars.onPick = { a.openUsageDay(days[it]) }
-        val now = System.currentTimeMillis()
-        bg {
-            val res = days.map { if (it > now) null else NetStats.day(a, it) }
-            ui {
-                bars.values = res.map { it?.total }
-                val t = res.mapNotNull { it?.total }
-                total.text = if (t.isEmpty()) T.noWeekData else T.weekDaysSum(Fmt.size(a, t.sum()))
-                bg {
-                    val first = NetStats.firstRecorded(a)
-                    val whole = if (first == null) null else NetStats.rawTotal(a, maxOf(ws, first), minOf(NetStats.addDays(ws, 7), now))
-                    ui { if (whole != null && t.isNotEmpty()) total.text = total.text.toString() + "\n" + T.weekWhole(Fmt.size(a, whole), Fmt.size(a, kotlin.math.abs(whole - t.sum()))) }
-                }
-                days.forEachIndexed { i, day -> list.addView(a.row(p, Fmt.fullDay(day), if (day > now) T.notStarted else Fmt.sizeOrDash(a, res[i]?.total)) { a.openUsageDay(day) }) }
-            }
-        }
-    }
-}
-
-class DayScreen(private val start: Long) : Screen() {
-    override val title get() = T.dayDetails
-    override fun view(a: MainActivity): View {
-        val p = Theme.current(a)
-        return wrap(a) {
-            if (!NetStats.hasAccess(a)) { addView(accessCard(a, p)); return@wrap }
-            addView(a.text(Fmt.fullDay(start), 20f, p.text, true, Gravity.CENTER))
-            val total = a.text(T.reading, 16f, Theme.accentText(p), true, Gravity.CENTER); addView(total)
-            val note = a.text("", 14f, Theme.dimText(p), gravity = Gravity.CENTER); addView(note)
-            val bars = BarsView(a, p); addView(bars, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, a.dp(170)).apply { setMargins(0, a.dp(8), 0, a.dp(8)) })
-            addView(a.pill(p, T.toggleView, filled = false) { bars.line = !bars.line })
-            val list = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }; addView(list)
-            val nav = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; layoutDirection = Lang.dir() }
-            nav.addView(a.pill(p, T.prevDay, filled = false) { a.openUsageDay(NetStats.addDays(start, -1), replace = true) }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(a.dp(3), 0, a.dp(3), 0) })
-            if (NetStats.addDays(start, 1) <= System.currentTimeMillis())
-                nav.addView(a.pill(p, T.nextDay, filled = false) { a.openUsageDay(NetStats.addDays(start, 1), replace = true) }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(a.dp(3), 0, a.dp(3), 0) })
-            addView(nav)
-            bg {
-                val d = NetStats.day(a, start)
-                ui {
-                    total.text = d.total?.let { T.dayTotal(Fmt.size(a, it)) } ?: T.noDayData
-                    note.text = (if (d.hasUnavailable) T.noteUnavailable else "") + (if (d.coarse) T.noteCoarse else T.noteSumOk)
-                    bars.values = d.hours.map { it.bytes }
-                    bars.labels = d.hours.mapIndexed { i, h -> if (i % 3 == 0) Fmt.hour(h.start).replace(" ", "") else "" }
-                    bars.onPick = { i -> a.push(HourScreen(d, i)) }
-                    d.hours.forEachIndexed { i, h ->
-                        val right = when (h.state) {
-                            NetStats.State.FUTURE -> T.notStarted
-                            NetStats.State.CURRENT -> Fmt.sizeOrDash(a, h.bytes) + T.inProgress
-                            else -> (if (d.coarse && h.bytes != null) "≈ " else "") + Fmt.sizeOrDash(a, h.bytes) + (if (h.partial) T.partialMark else "")
-                        }
-                        val mx = (d.hours.mapNotNull { it.bytes }.maxOrNull() ?: 1L).coerceAtLeast(1L)
-                        list.addView(a.hourRow(p, Fmt.hourRange(h.start, h.end), right, (h.bytes ?: 0L).toFloat() / mx) { a.push(HourScreen(d, i)) })
-                    }
-                }
-            }
-        }
-    }
-}
-
-class HourScreen(private val day: NetStats.Day, private val idx: Int) : Screen() {
-    override val title get() = T.hourDetails
-    override fun view(a: MainActivity): View {
-        val p = Theme.current(a); val h = day.hours[idx]
-        return wrap(a) {
-            addView(a.column(p).apply {
-                addView(a.text(Fmt.fullDay(day.start), 14f, Theme.dimText(p), gravity = Gravity.CENTER))
-                addView(a.text(Fmt.hourRange(h.start, h.end), 22f, p.text, true, Gravity.CENTER))
-                addView(a.text(Fmt.sizeOrDash(a, h.bytes), 34f, Theme.accentText(p), true, Gravity.CENTER).apply { setPadding(0, a.dp(12), 0, a.dp(4)) })
-                addView(a.text(when (h.state) {
-                    NetStats.State.RECORDED -> T.stateRecorded
-                    NetStats.State.CURRENT -> T.stateCurrent
-                    NetStats.State.FUTURE -> T.stateFuture
-                    NetStats.State.UNAVAILABLE -> T.stateUnavailable
-                    NetStats.State.NO_ACCESS -> T.stateNoAccess
-                }, 15f, Theme.dimText(p), gravity = Gravity.CENTER))
-                h.bytes?.let { b -> day.total?.takeIf { it > 0 }?.let { t -> addView(a.text(T.pctOfDay((b * 100 / t).toInt()), 14f, p.text, gravity = Gravity.CENTER).apply { setPadding(0, a.dp(8), 0, 0) }) } }
-            })
-            val hb = BarsView(a, p).apply { values = day.hours.map { it.bytes }; labels = day.hours.mapIndexed { i, x -> if (i % 4 == 0) Fmt.hour(x.start).replace(" ", "") else "" }; selected = idx }
-            addView(a.column(p).apply {
-                addView(a.text(T.hourPosTitle, 15f, Theme.dimText(p))); addView(hb, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, a.dp(150)))
-            })
-            addView(a.text(T.hourExplainer, 14f, Theme.dimText(p), gravity = Gravity.CENTER).apply { setPadding(0, 0, 0, a.dp(10)) })
-            val nav = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; layoutDirection = Lang.dir() }
-            if (idx > 0) nav.addView(a.pill(p, T.prevHour, filled = false) { a.pop(); a.push(HourScreen(day, idx - 1)) }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(a.dp(3), 0, a.dp(3), 0) })
-            if (idx < day.hours.size - 1) nav.addView(a.pill(p, T.nextHour, filled = false) { a.pop(); a.push(HourScreen(day, idx + 1)) }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(a.dp(3), 0, a.dp(3), 0) })
-            addView(nav)
-        }
     }
 }
 

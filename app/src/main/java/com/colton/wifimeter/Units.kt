@@ -4,14 +4,13 @@ import android.content.Context
 
 /**
  * The ONLY place bytes become text. Both languages and every screen go through [format].
- * Base 1024 ("IEC", what AOSP Settings data-usage formats with) or 1000 ("SI", what Formatter.formatFileSize does since Android O).
- * Which one a given phone's Settings uses is chosen by the user in Settings > Units, default 1024.
+ * Base is always 1024 ("IEC", what AOSP Settings data-usage formats with): the user asked (2026-11-26)
+ * to remove the 1000 option completely and to measure with 1024 for real, so there is no setting anymore.
  */
 object Units {
     const val IEC = 1024.0
-    const val SI = 1000.0
-    fun base(ctx: Context): Double = if (ctx.getSharedPreferences("colton", Context.MODE_PRIVATE).getBoolean("si", false)) SI else IEC
-    fun setSi(ctx: Context, si: Boolean) { ctx.getSharedPreferences("colton", Context.MODE_PRIVATE).edit().putBoolean("si", si).apply() }
+    const val SI = 1000.0  // kept only for tests documenting the difference; never used for display
+    fun base(ctx: Context): Double = IEC
 
     private val EN = arrayOf("B", "KB", "MB", "GB", "TB")
     private val AR = arrayOf("بايت", "كيلوبايت", "ميغابايت", "غيغابايت", "تيرابايت")

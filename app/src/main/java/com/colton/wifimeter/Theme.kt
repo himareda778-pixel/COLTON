@@ -109,6 +109,13 @@ object Theme {
     fun animations(ctx: Context) = prefs(ctx).getBoolean("anim", true)
     fun setAnimations(ctx: Context, on: Boolean) { prefs(ctx).edit().putBoolean("anim", on).apply() }
     /** هدف يومي بالبايت لحلقة الصفحة الرئيسية. */
-    fun goal(ctx: Context): Long = prefs(ctx).getLong("goal", 2_000_000_000L)
+    /** Daily goal in bytes. Since 1.5.1 everything measures in 1024 units (user, 2026-11-26), so goals are GiB;
+     *  values saved by older versions were decimal GB and are converted once on read. */
+    fun goal(ctx: Context): Long {
+        val v = prefs(ctx).getLong("goal", -1L)
+        if (v > 0 && v % 1_000_000_000L != 0L) return v
+        val gb = if (v > 0) v / 1_000_000_000L else 2L
+        return gb shl 30
+    }
     fun setGoal(ctx: Context, b: Long) { prefs(ctx).edit().putLong("goal", b).apply() }
 }

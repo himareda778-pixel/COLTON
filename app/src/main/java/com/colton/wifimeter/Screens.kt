@@ -232,11 +232,7 @@ class SettingsScreen : Screen() {
                 listOf("العربية" to false, "English" to true).forEach { (lbl, en) ->
                     addView(a.pill(p, lbl, filled = T.en == en) { if (T.en != en) { Lang.setEn(a, en); a.recreate() } }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(a.dp(3), 0, a.dp(3), 0) })
                 } })
-            addView(a.text(if (T.en) "Units" else "الوحدات", 17f, p.text, true).apply { setPadding(0, a.dp(14), 0, a.dp(6)) })
-            addView(LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; layoutDirection = Lang.dir()
-                listOf((if (T.en) "1024 (like Settings)" else "١٠٢٤ (زي الإعدادات)") to false, (if (T.en) "1000 (decimal)" else "١٠٠٠ (عشري)") to true).forEach { (lbl, si) ->
-                    addView(a.pill(p, lbl, filled = (Units.base(a) == Units.SI) == si) { Units.setSi(a, si); a.recreate() }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(a.dp(4), 0, a.dp(4), 0) })
-                } })
+            // Units setting removed (user, 2026-11-26): measurements are always 1024-based; no 1000 option.
             addView(a.text(T.motion, 17f, p.text, true).apply { setPadding(0, a.dp(14), 0, a.dp(6)) })
             addView(LinearLayout(a).apply {
                 orientation = LinearLayout.HORIZONTAL; layoutDirection = Lang.dir(); gravity = Gravity.CENTER_VERTICAL
@@ -254,7 +250,7 @@ class SettingsScreen : Screen() {
             addView(a.text(T.goalTitle, 17f, p.text, true).apply { setPadding(0, a.dp(14), 0, a.dp(6)) })
             val goals = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; layoutDirection = Lang.dir() }
             listOf(1L, 2L, 5L, 10L).forEach { gb ->
-                goals.addView(a.pill(p, T.goalLabel(gb), filled = Theme.goal(a) == gb * 1_000_000_000L) { Theme.setGoal(a, gb * 1_000_000_000L); a.recreate() },
+                goals.addView(a.pill(p, T.goalLabel(gb), filled = Theme.goal(a) == gb shl 30) { Theme.setGoal(a, gb shl 30); a.recreate() },
                     LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(a.dp(2), 0, a.dp(2), 0) })
             }
             addView(goals)

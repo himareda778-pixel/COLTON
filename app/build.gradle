@@ -63,3 +63,7 @@ if (coltonKeystore.exists() && System.getenv('COLTON_STORE_PASS') != null) {
         }
     }
 }
+
+tasks.withType(Test).configureEach {
+    maxHeapSize = '256m'
+}

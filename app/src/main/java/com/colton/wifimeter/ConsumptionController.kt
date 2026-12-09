@@ -137,7 +137,8 @@ class ConsumptionController(
         job?.cancel()
         val token = ++generation
         val targetMonth = month
-        loading = true; error = null; snapshot = null; render()
+        // keep what is on screen while the same month reloads; blank only when the month really changes
+        loading = true; error = null; snapshot = snapshot?.takeIf { it.month == targetMonth }; render()
         job = activity.lifecycleScope.launch {
             val result = withContext(Dispatchers.IO) { runCatching { UsageStore.load(activity.applicationContext, targetMonth) } }
             if (generation != token || month != targetMonth) return@launch

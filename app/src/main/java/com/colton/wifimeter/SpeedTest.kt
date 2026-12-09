@@ -84,6 +84,7 @@ object SpeedTest {
     private fun measureDownload(onProgress: (Float) -> Unit): Float {
         val conn = openConnection("$BASE/__down?bytes=$DOWNLOAD_BYTES")
         var total = 0L
+        conn.connect()   // connection + TLS first: the rate must not include connection setup
         val start = System.nanoTime()
         var lastReport = 0L
         conn.inputStream.use { input ->
@@ -113,6 +114,7 @@ object SpeedTest {
         conn.setRequestProperty("Content-Type", "application/octet-stream")
 
         var total = 0L
+        conn.connect()   // connection + TLS first: the rate must not include connection setup
         val start = System.nanoTime()
         var lastReport = 0L
         val chunk = ByteArray(64 * 1024)

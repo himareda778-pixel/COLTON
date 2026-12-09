@@ -20,69 +20,6 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * حاوية بتلف العناصر في أسطر متتابعة (زي فقاعات الفترات تحت الحلقة)،
- * وبتراعي اتجاه الواجهة: من اليمين للشمال في العربي.
- */
-class FlowLayout @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) : ViewGroup(context, attrs) {
-
-    var horizontalGap = 0
-    var verticalGap = 0
-
-    private val rtl get() = layoutDirection == LAYOUT_DIRECTION_RTL
-
-    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val availW = MeasureSpec.getSize(widthMeasureSpec) - paddingLeft - paddingRight
-        var x = 0
-        var y = paddingTop
-        var rowH = 0
-        var maxW = 0
-        for (i in 0 until childCount) {
-            val child = getChildAt(i)
-            if (child.visibility == GONE) continue
-            measureChild(child, widthMeasureSpec, heightMeasureSpec)
-            val cw = child.measuredWidth
-            val ch = child.measuredHeight
-            if (x > 0 && x + cw > availW) {
-                y += rowH + verticalGap
-                x = 0
-                rowH = 0
-            }
-            x += cw + horizontalGap
-            rowH = maxOf(rowH, ch)
-            maxW = maxOf(maxW, x - horizontalGap)
-        }
-        val totalH = y + rowH + paddingBottom
-        val totalW = maxW + paddingLeft + paddingRight
-        setMeasuredDimension(
-            resolveSize(totalW, widthMeasureSpec),
-            resolveSize(totalH, heightMeasureSpec)
-        )
-    }
-
-    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
-        val availW = r - l - paddingLeft - paddingRight
-        var x = 0
-        var y = paddingTop
-        var rowH = 0
-        for (i in 0 until childCount) {
-            val child = getChildAt(i)
-            if (child.visibility == GONE) continue
-            val cw = child.measuredWidth
-            val ch = child.measuredHeight
-            if (x > 0 && x + cw > availW) {
-                y += rowH + verticalGap
-                x = 0
-                rowH = 0
-            }
-            val left = if (rtl) r - paddingRight - x - cw else l + paddingLeft + x
-            child.layout(left, y, left + cw, y + ch)
-            x += cw + horizontalGap
-            rowH = maxOf(rowH, ch)
-        }
-    }
-}
-
-/**
  * إطار متدرج اللون حوالين بطاقة: تعبئة بلون البطاقة وحد خارجي بتدرج ألوان الثيم.
  * بيخلي البطاقات الأساسية مميزة في كل الثيمات من غير ما نغير هيكل الشاشة.
  */

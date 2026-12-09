@@ -125,6 +125,7 @@ class MainActivity : AppCompatActivity() {
         tvPing.text = "--"
         tvDownload.text = "--"
         tvUpload.text = "--"
+        gauge.resetScale()
         gauge.setSpeed(0f, animate = false)
 
         SpeedTest.run(lifecycleScope, object : SpeedTest.Listener {

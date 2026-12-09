@@ -125,13 +125,16 @@ object ThemeManager {
 
     /** خريطة من قيمة لون لدورها، مبنية من كل اللوحات عشان نعرف نبدّل أي لون قديم. */
     private val roleByColor: Map<Int, String> by lazy {
+        // A colour value can serve two roles (gradA == deep in every palette, gradB == track in five), so a plain
+        // map let whichever palette came last decide the role. First role wins now, deterministically.
         val map = HashMap<Int, String>()
+        fun put(c: Int, role: String) { if (!map.containsKey(c)) map[c] = role }
         for (p in palettes) {
-            map[p.gradA] = "gradA"; map[p.gradB] = "gradB"; map[p.gradC] = "gradC"
-            map[p.deep] = "deep"; map[p.dark] = "dark"; map[p.card] = "card"
-            map[p.track] = "track"; map[p.accent] = "accent"
-            map[p.accentDark] = "accentDark"; map[p.accent2] = "accent2"; map[p.text] = "text"
-            map[p.textDim] = "textDim"; map[p.tick] = "tick"
+            put(p.gradA, "gradA"); put(p.gradB, "gradB"); put(p.gradC, "gradC")
+            put(p.deep, "deep"); put(p.dark, "dark"); put(p.card, "card")
+            put(p.track, "track"); put(p.accent, "accent")
+            put(p.accentDark, "accentDark"); put(p.accent2, "accent2"); put(p.text, "text")
+            put(p.textDim, "textDim"); put(p.tick, "tick")
         }
         map
     }

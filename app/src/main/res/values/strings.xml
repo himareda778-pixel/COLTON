@@ -2,7 +2,7 @@
 <resources>
     <string name="app_name">COLTON</string>
     <string name="subtitle">WIFI METER</string>
-    <string name="ping">PING</string>
+    <string name="ping">زمن الاتصال</string>
     <string name="download">DOWNLOAD</string>
     <string name="upload">UPLOAD</string>
     <string name="start_test">ابدأ اختبار السرعة</string>
@@ -11,11 +11,6 @@
     <string name="nav_speed">اختبار السرعة</string>
     <string name="nav_usage">الاستهلاك</string>
     <string name="speed_section_title">اختبار سرعة الواي فاي</string>
-    <string name="usage_title">استهلاك الواي فاي</string>
-    <string name="usage_permission_title">صلاحية قياس الواي فاي</string>
-    <string name="grant_usage">تفعيل قياس الواي فاي</string>
-    <string name="usage_note">القياس ده خاص بالموبايل ده بس، مش بكل الأجهزة اللي على الراوتر. عشان التطبيق يفرّق بين الواي فاي وباقة الموبايل محتاج صلاحية «الوصول لبيانات الاستخدام» من إعدادات النظام.</string>
-    <string name="usage_need_permission">تفاصيل الاستهلاك محتاجة صلاحية «الوصول لبيانات الاستخدام». فعّلها من الزرار اللي فوق وارجع هنا.</string>
 
     <string name="open_menu">فتح القائمة</string>
     <string name="drawer_settings">الإعدادات</string>
@@ -32,36 +27,6 @@
     <string name="drawer_note">سجل واي فاي الموبايل، مش كل أجهزة الراوتر. الفترات حسب دقة أندرويد. — يعني مفيش تسجيل، مش صفر. تفاصيل أكتر من زر ⓘ.</string>
     <string name="drawer_version">الإصدار 3.0</string>
 
-    <string name="mode_day">يوم</string>
-    <string name="mode_week">أسبوع</string>
-    <string name="usage_pick_day">اختار اليوم</string>
-    <string name="usage_pick_week">اختار الأسبوع</string>
-    <string name="usage_total_period">الإجمالي</string>
-    <string name="usage_day_card_title">استهلاك اليوم بالفترات</string>
-    <string name="usage_week_card_title">استهلاك الأسبوع بالأيام</string>
-    <string name="usage_ring_hint">كل قوس في الحلقة فترة مسجلة وطوله نصيبها من استهلاك اليوم (بايتات مش مدة). دوس على الحلقة يفتحلك قائمة الفترات. الفقاعات حركة زخرفية بس، مش بتمثل سرعة ولا استهلاك.</string>
-    <string name="usage_no_record_hour">النظام مش محتفظ بتسجيل للفترة دي - البيانات غير متاحة، مش صفر مؤكد.</string>
-    <string name="usage_zero_confirmed">صفر استهلاك مؤكد من سجل النظام للفترة دي.</string>
-    <string name="usage_col_hour">الساعة</string>
-    <string name="usage_col_bytes">الاستهلاك</string>
-    <string name="usage_days_header">حسب اليوم</string>
-    <string name="usage_days_hint">دوس على أي يوم عشان تشوف تفاصيله بالساعة.</string>
-    <string name="usage_apps_header">إجمالي التطبيقات في الفترة دي</string>
-    <string name="usage_col_app">التطبيق</string>
-    <string name="tab_intervals">الفترات</string>
-    <string name="tab_timeline">الرسم الزمني</string>
-    <string name="usage_timeline_hint">كل بلوك فترة تسجيل فعلية في مكانها الزمني الحقيقي: طول البلوك = مدة الفترة، والرقم جواه = استهلاكها بالميجا · المخطط = جارية · المتقطع = عابرة لنص الليل · الفراغ = بلا تسجيل (مش صفر مؤكد).</string>
-    <string name="usage_crossing_header">خارج إجمالي اليوم</string>
-    <string name="chip_complete">مكتملة</string>
-    <string name="chip_ongoing">غير نهائية</string>
-    <string name="chip_crossing">عابرة لليوم</string>
-    <string name="usage_intervals_hint">كل فترة بمداها الفعلي من سجل النظام. الفترة غير النهائية معروضة بمداها الكامل المسجل وأرقامها لحد آخر تحديث للنظام وممكن تزيد.</string>
-    <string name="usage_loading">بنقرا البيانات من النظام…</string>
-    <string name="usage_empty">مفيش بيانات استهلاك متاحة للفترة دي - يا مفيش استهلاك اتسجل، يا النظام مش محتفظ بسجلاتها.</string>
-    <string name="usage_no_data">البيانات غير متاحة للفترة دي - يا مفيش استهلاك اتسجل، يا النظام مش محتفظ بسجلاتها (مدة الاحتفاظ بتختلف من موبايل للتاني).</string>
-    <string name="usage_system_row">النظام وخدماته</string>
-    <string name="usage_note_detail">كل الأرقام من سجلات أندرويد نفسها: حلقة اليوم بتوزع الإجمالي على الفترات المسجلة بنصيب كل فترة، وقائمة الفترات بتوري مدى كل فترة الفعلي بالدقائق زي ما النظام سجلها وإجماليها بالميجابايت. دقة التسجيل بيحددها النظام (في حدود الساعة غالبا)، وفترة أطول من ساعة بتتعرض بمداها الحقيقي - مش بنقسّمها على دقائق متخيلة. ومدة احتفاظ النظام بالسجل بتختلف من موبايل للتاني.</string>
-    <string name="refresh_usage">تحديث</string>
 
     <string name="best_label">أسرع تحميل سجلته:</string>
     <string name="new_record">🏆 رقم قياسي جديد:</string>

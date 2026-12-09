@@ -292,7 +292,7 @@ object UsageHistory {
         val days = ArrayList<DayTotalRow>()
         val perUid = HashMap<Int, Long>()
         var crossing = 0L
-        val seen = HashSet<Triple<Int, Long, Long>>()
+        val countedInDay = HashSet<Triple<Int, Long, Long>>()
         val inWeek = rows.filter { it.bytes > 0L && it.start >= weekStart && it.end <= weekEndExclusive + DAY_MILLIS && it.start < end }
         var d = weekStart
         while (d < end) {
@@ -300,7 +300,10 @@ object UsageHistory {
             var total = 0L
             var has = false
             for (r in inWeek) {
-                if (r.start >= d && r.end <= dEnd && seen.add(Triple(r.uid, r.start, r.end))) {
+                // every day counts its own buckets, like the day screen does; the old shared set could drop a
+                // bucket from a later day and hand it to the crossing total instead
+                if (r.start >= d && r.end <= dEnd) {
+                    countedInDay.add(Triple(r.uid, r.start, r.end))
                     total += r.bytes; has = true
                     perUid[r.uid] = (perUid[r.uid] ?: 0L) + r.bytes
                 }
@@ -308,7 +311,7 @@ object UsageHistory {
             days.add(DayTotalRow(dayLabel(d), d, total, has))
             d = dEnd
         }
-        for (r in inWeek) if (seen.add(Triple(r.uid, r.start, r.end))) {
+        for (r in inWeek) if (Triple(r.uid, r.start, r.end) !in countedInDay) {
             // بتعدي منتصف ليل جوه الأسبوع: كاملة وجوه الأسبوع، مش تابعة ليوم واحد
             if (r.end <= weekEndExclusive) { crossing += r.bytes; perUid[r.uid] = (perUid[r.uid] ?: 0L) + r.bytes }
         }

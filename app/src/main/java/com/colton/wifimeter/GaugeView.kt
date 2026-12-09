@@ -94,6 +94,15 @@ class GaugeView @JvmOverloads constructor(
         invalidate()
     }
 
+    /** مقياس جديد من الأول: العداد كان بيفضل على 1000 ميجا بعد أي اختبار سريع، فالقراءة الصغيرة تبقى شرطة. */
+    fun resetScale() {
+        maxSpeed = 100f
+        animator?.cancel()
+        displaySpeed = 0f
+        targetSpeed = 0f
+        invalidate()
+    }
+
     /** بيحرك المؤشر لسرعة جديدة بالميجابت/ثانية. */
     fun setSpeed(mbps: Float, animate: Boolean = true) {
         if (mbps > maxSpeed) {

@@ -193,7 +193,7 @@ public final class ScreenUsage {
         for (final int minutes : UsageModel.SLOT_CHOICES_MIN) {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             lp.leftMargin = Ui.dp(act, 6);
-            TextView chip = Ui.chip(act, (minutes / 60) + " " + S.t("hours"), minutes == prefs.slotMinutes(),
+            TextView chip = Ui.chip(act, (minutes / 60) + " " + (minutes == 60 ? S.t("hour_one") : S.t("hours")), minutes == prefs.slotMinutes(),
                     new View.OnClickListener() {
                         @Override public void onClick(View v) {
                             prefs.setSlotMinutes(minutes);

@@ -45,6 +45,7 @@ public final class S {
         p("slots_title", "توزيع اليوم", "Today's distribution");
         p("slot_length", "طول الفترة", "Slot length");
         p("hours", "ساعات", "hours");
+        p("hour_one", "ساعة", "hour");
         p("top_slot", "الأكثر استهلاكًا", "Heaviest");
         p("apps_title", "استهلاك التطبيقات", "Apps");
         p("apps_note", "القيم واي فاي فقط، بوحدة 1024. التطبيقات التي تشترك في معرّف واحد تُجمع معًا، ومعرّفات النظام لا تظهر هنا لكنها محسوبة في الإجمالي.", "Wi-Fi only, 1024-based units. Apps sharing one uid are merged; system uids are not listed here but are counted in the total.");

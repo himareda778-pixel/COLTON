@@ -47,7 +47,7 @@ apksigner sign --key <key.pk8> --cert <cert.pem> --min-sdk-version 26 \
 
 مفتاح التوقيع (EC P-256) محفوظ في خزنة Ibrahim باسم
 `COLTON 1.0 signing key (EC P-256: username=cert b64, password=pkcs8 key b64)`.
-شهادة الإصدار 1.1.0: SHA-256 `16e0345444f7e70102d27cf19c978d26345deb6a813f5b5137f88f3e703de123`.
+شهادة الإصدار 1.1.2: SHA-256 `16e0345444f7e70102d27cf19c978d26345deb6a813f5b5137f88f3e703de123`.
 هذه شهادة جديدة، لذلك **لا تُثبَّت فوق النسخة القديمة**: يجب إلغاء تثبيت COLTON القديم أولًا.
 
 ## الاختبارات

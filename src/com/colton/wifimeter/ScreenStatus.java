@@ -1,6 +1,8 @@
 package com.colton.wifimeter;
 
 import android.app.Activity;
+import android.content.Intent;
+import android.net.Uri;
 import android.os.Build;
 import android.view.View;
 import android.view.ViewGroup;
@@ -28,6 +30,9 @@ public final class ScreenStatus {
         col = Ui.col(act);
         int pad = Ui.dp(act, 16);
         col.setPadding(pad, pad, pad, Ui.dp(act, 24));
+
+        col.addView(aboutCard());
+        col.addView(Ui.spacer(act, 12));
 
         LinearLayout about = card();
         addRow(about, "version", S.t("version"), AppInfo.VERSION_NAME + " (" + AppInfo.VERSION_CODE + ")");
@@ -79,6 +84,46 @@ public final class ScreenStatus {
         col.addView(sources);
 
         scroll.addView(col, new ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+    }
+
+    /** About: the maker's name, the version, and the release and source links. */
+    private View aboutCard() {
+        LinearLayout card = card();
+        card.addView(Ui.text(act, S.t("about_title"), 15, Theme.text(), true));
+        card.addView(Ui.spacer(act, 4));
+        card.addView(Ui.num(act, "COLTON " + AppInfo.VERSION_NAME, 20, Theme.text()));
+        card.addView(Ui.text(act, S.t("made_by"), 13, Theme.accent2(), true));
+        card.addView(Ui.spacer(act, 8));
+        card.addView(Ui.text(act, S.t("links_note"), 11, Theme.textDim(), false));
+        card.addView(Ui.spacer(act, 4));
+        card.addView(linkRow(S.t("releases_link"), "https://github.com/himareda778-pixel/COLTON/releases"));
+        card.addView(linkRow(S.t("source_link"), "https://github.com/himareda778-pixel/COLTON"));
+        return card;
+    }
+
+    private View linkRow(String label, final String url) {
+        LinearLayout row = Ui.row(act);
+        TextView name = Ui.text(act, label, 13, Theme.accent(), true);
+        TextView where = Ui.text(act, url, 10, Theme.textDim(), false);
+        where.setSingleLine(true);
+        LinearLayout col = Ui.col(act);
+        col.addView(name);
+        col.addView(where);
+        row.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        row.setPadding(0, Ui.dp(act, 6), 0, Ui.dp(act, 6));
+        row.setClickable(true);
+        row.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                try {
+                    Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+                    i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    act.startActivity(i);
+                } catch (Throwable t) {
+                    AppLog.error(act, "open link " + url, String.valueOf(t));
+                }
+            }
+        });
+        return row;
     }
 
     private LinearLayout card() {

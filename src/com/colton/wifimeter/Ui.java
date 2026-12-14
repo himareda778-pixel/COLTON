@@ -120,10 +120,10 @@ public final class Ui {
         t.setOnTouchListener(new View.OnTouchListener() {
             @Override public boolean onTouch(View v, android.view.MotionEvent e) {
                 if (e.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) {
-                    v.animate().scaleX(0.96f).scaleY(0.96f).setDuration(90).start();
+                    v.animate().scaleX(0.95f).scaleY(0.95f).setDuration(90).start();
                 } else if (e.getActionMasked() == android.view.MotionEvent.ACTION_UP
                         || e.getActionMasked() == android.view.MotionEvent.ACTION_CANCEL) {
-                    v.animate().scaleX(1f).scaleY(1f).setDuration(140)
+                    v.animate().scaleX(1f).scaleY(1f).setDuration(120)
                             .setInterpolator(new DecelerateInterpolator()).start();
                 }
                 return false;

@@ -81,7 +81,7 @@ public class Gauge extends View {
         else if (v < scale * 0.35 && scale > 10) scale = nextScale(v);
         if (animator != null) animator.cancel();
         animator = ValueAnimator.ofFloat((float) shown, (float) v);
-        animator.setDuration(600);
+        animator.setDuration(300);
         animator.setInterpolator(new DecelerateInterpolator());
         animator.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
             @Override public void onAnimationUpdate(ValueAnimator a) {

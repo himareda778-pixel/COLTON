@@ -102,7 +102,7 @@ public final class S {
         p("selftest_server", "الوصول إلى خادم القياس", "Measurement server reachable");
         p("selftest_store", "كتابة الإعدادات وقراءتها", "Settings write and read");
 
-        p("theme_title", "الثيم", "Theme");
+        p("theme_title", "المظهر", "Theme");
         p("theme_light", "نهاري", "Light");
         p("theme_dark", "ليلي", "Dark");
         p("language", "اللغة", "Language");
@@ -113,5 +113,10 @@ public final class S {
         p("cancel", "إلغاء", "Cancel");
         p("saved", "تم الحفظ", "Saved");
         p("share_failed", "تعذّرت المشاركة", "Sharing failed");
+        p("about_title", "حول التطبيق", "About");
+        p("made_by", "إعداد وتطوير: إبراهيم رضا", "Made by Ibrahim Reda");
+        p("releases_link", "صفحة الإصدارات", "Releases");
+        p("source_link", "الشيفرة المصدرية", "Source code");
+        p("links_note", "اضغط على الرابط لفتحه في المتصفح.", "Tap a link to open it in the browser.");
     }
 }

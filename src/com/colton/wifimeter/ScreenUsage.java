@@ -95,7 +95,7 @@ public final class ScreenUsage {
 
     private View dayHeader() {
         LinearLayout row = Ui.row(act);
-        TextView prev = Ui.button(act, "‹", false);
+        TextView prev = Ui.button(act, S.ar ? "›" : "‹", false);
         prev.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 dayStart = UsageModel.shiftDay(dayStart, -1);
@@ -104,7 +104,7 @@ public final class ScreenUsage {
                 refresh();
             }
         });
-        TextView next = Ui.button(act, "›", false);
+        TextView next = Ui.button(act, S.ar ? "‹" : "›", false);
         next.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 long today = UsageModel.dayStart(System.currentTimeMillis());
@@ -188,13 +188,12 @@ public final class ScreenUsage {
         card.addView(Ui.text(act, S.t("slots_title"), 15, Theme.text(), true));
         card.addView(Ui.spacer(act, 8));
 
+        card.addView(Ui.text(act, S.t("slot_length"), 12, Theme.textDim(), false));
+        card.addView(Ui.spacer(act, 6));
         LinearLayout chips = Ui.row(act);
-        chips.addView(Ui.text(act, S.t("slot_length"), 12, Theme.textDim(), false));
         for (final int minutes : UsageModel.SLOT_CHOICES_MIN) {
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            lp.leftMargin = Ui.dp(act, 6);
-            TextView chip = Ui.chip(act, (minutes / 60) + " " + (minutes == 60 ? S.t("hour_one") : S.t("hours")), minutes == prefs.slotMinutes(),
-                    new View.OnClickListener() {
+            TextView chip = Ui.chip(act, (minutes / 60) + " " + (minutes == 60 ? S.t("hour_one") : S.t("hours")),
+                    minutes == prefs.slotMinutes(), new View.OnClickListener() {
                         @Override public void onClick(View v) {
                             prefs.setSlotMinutes(minutes);
                             UsageEngine.clearCache();
@@ -202,6 +201,12 @@ public final class ScreenUsage {
                             refresh();
                         }
                     });
+            chip.setGravity(android.view.Gravity.CENTER);
+            chip.setTextSize(12);
+            chip.setPadding(Ui.dp(act, 4), Ui.dp(act, 7), Ui.dp(act, 4), Ui.dp(act, 7));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            lp.leftMargin = Ui.dp(act, 3);
+            lp.rightMargin = Ui.dp(act, 3);
             chips.addView(chip, lp);
         }
         card.addView(chips);

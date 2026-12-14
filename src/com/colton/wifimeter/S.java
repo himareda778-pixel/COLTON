@@ -37,7 +37,7 @@ public final class S {
         p("prev_day", "اليوم السابق", "Previous day");
         p("next_day", "اليوم التالي", "Next day");
         p("total_wifi", "إجمالي استهلاك الواي فاي", "Wi-Fi data used");
-        p("source_line", "المصدر: إحصاءات الشبكة في أندرويد (NetworkStatsManager)، واي فاي هذا الجهاز فقط.", "Source: Android network stats (NetworkStatsManager), this phone's Wi-Fi only.");
+        p("source_line", "المصدر: إحصاءات الشبكة في أندرويد، واي فاي هذا الجهاز فقط.", "Source: Android network stats, this phone's Wi-Fi only.");
         p("perm_title", "صلاحية الوصول إلى استخدام التطبيقات مطلوبة", "Usage access permission is required");
         p("perm_body", "بدونها لا يستطيع التطبيق قراءة استهلاك التطبيقات الأخرى، وستظهر الأرقام «غير متاح» وليس صفرًا.", "Without it the app cannot read other apps' usage. Numbers show as unavailable, never as zero.");
         p("perm_button", "فتح إعدادات الصلاحية", "Open permission settings");

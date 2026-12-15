@@ -43,7 +43,7 @@ public final class ScreenMonitor {
         col.setPadding(pad, pad, pad, Ui.dp(act, 24));
 
         LinearLayout card = Ui.col(act);
-        card.setBackground(Ui.rounded(act, Theme.card(), Theme.stroke(), 20));
+        card.setBackground(Ui.glass(act, 20));
         int p = Ui.dp(act, 16);
         card.setPadding(p, p, p, p);
         card.addView(Ui.text(act, S.t("monitor_rate"), 13, Theme.textDim(), false));

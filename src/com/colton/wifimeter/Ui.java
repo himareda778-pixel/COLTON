@@ -79,13 +79,18 @@ public final class Ui {
         return t;
     }
 
+    /** Frosted-glass surface used by every card. */
+    public static GlassDrawable glass(Context c, float radiusDp) {
+        return new GlassDrawable(dp(c, radiusDp), false);
+    }
+
+    public static GlassDrawable glassStrong(Context c, float radiusDp) {
+        return new GlassDrawable(dp(c, radiusDp), true);
+    }
+
     public static FrameLayout card(Context c) {
         FrameLayout f = new FrameLayout(c);
-        GradientDrawable bg = new GradientDrawable();
-        bg.setCornerRadius(dp(c, 20));
-        bg.setColor(Theme.card());
-        bg.setStroke(Math.max(1, dp(c, 1)), Theme.stroke());
-        f.setBackground(bg);
+        f.setBackground(glass(c, 20));
         int p = dp(c, 14);
         f.setPadding(p, p, p, p);
         return f;
@@ -108,9 +113,16 @@ public final class Ui {
         t.setTypeface(Typeface.DEFAULT_BOLD);
         int padH = dp(c, 18), padV = dp(c, 12);
         t.setPadding(padH, padV, padH, padV);
-        int fill = filled ? Theme.accent() : Theme.alpha(Theme.accent(), 0x14);
-        int stroke = filled ? 0 : Theme.alpha(Theme.accent(), 0xAA);
-        GradientDrawable bg = rounded(c, fill, stroke, 16);
+        GradientDrawable bg;
+        if (filled) {
+            bg = rounded(c, Theme.accent(), 0, 16);
+        } else {
+            bg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                    new int[]{Theme.alpha(0xFFFFFFFF, Theme.isDark() ? 0x1E : 0xC8),
+                              Theme.alpha(0xFFFFFFFF, Theme.isDark() ? 0x08 : 0x9C)});
+            bg.setCornerRadius(dp(c, 16));
+            bg.setStroke(Math.max(1, dp(c, 1)), Theme.alpha(Theme.accent(), 0xAA));
+        }
         RippleDrawable ripple = new RippleDrawable(
                 ColorStateList.valueOf(Theme.alpha(Theme.accent2(), 0x55)), bg, null);
         t.setBackground(ripple);

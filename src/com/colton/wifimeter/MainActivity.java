@@ -23,6 +23,7 @@ public class MainActivity extends Activity {
 
     private Prefs prefs;
     private FrameLayout root;
+    private AnimatedBackground background;
     private LinearLayout content;
     private LinearLayout navBar;
     private final ImageView[] navIcons = new ImageView[4];
@@ -70,7 +71,8 @@ public class MainActivity extends Activity {
 
     private void build() {
         root = new FrameLayout(this);
-        root.setBackground(Theme.background());
+        background = new AnimatedBackground();
+        root.setBackground(background);
         root.setLayoutDirection(S.ar ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
         getWindow().setStatusBarColor(Theme.top());
         getWindow().setNavigationBarColor(Theme.top());
@@ -123,7 +125,7 @@ public class MainActivity extends Activity {
 
     private View nav() {
         navBar = Ui.row(this);
-        navBar.setBackgroundColor(Theme.alpha(Theme.top(), 0xCC));
+        navBar.setBackground(new GlassDrawable(0, false));
         int padV = Ui.dp(this, 6);
         navBar.setPadding(0, padV, 0, padV);
         for (int i = 0; i < 4; i++) {
@@ -178,7 +180,7 @@ public class MainActivity extends Activity {
         drawer.setVisibility(View.GONE);
 
         LinearLayout panel = Ui.col(this);
-        panel.setBackground(Ui.rounded(this, Theme.cardStrong(), Theme.stroke(), 22));
+        panel.setBackground(Ui.glassStrong(this, 22));
         int p = Ui.dp(this, 16);
         panel.setPadding(p, p, p, p);
         panel.setOnClickListener(new View.OnClickListener() {
@@ -288,6 +290,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        if (background != null) background.setPaused(false);
         if (screens == null) return;
         if (current == 0) usage.onShow();
         else if (current == 1) speed.onShow();
@@ -298,6 +301,7 @@ public class MainActivity extends Activity {
     @Override protected void onPause() {
         super.onPause();
         if (monitor != null) monitor.onHide();
+        if (background != null) background.setPaused(true);
     }
 
     /** Used by the speed screen to write a CSV the user picks a place for. */

@@ -74,7 +74,7 @@ public final class ScreenUsage {
         if (s == null) {
             col.addView(Ui.spacer(act, 12));
             LinearLayout wait = Ui.col(act);
-            wait.setBackground(Ui.rounded(act, Theme.card(), Theme.stroke(), 20));
+            wait.setBackground(Ui.glass(act, 20));
             int wp = Ui.dp(act, 16);
             wait.setPadding(wp, wp, wp, wp);
             wait.addView(Ui.text(act, S.t("reading"), 13, Theme.textDim(), false));
@@ -135,7 +135,7 @@ public final class ScreenUsage {
 
     private View totalCard(UsageEngine.Snapshot s) {
         LinearLayout card = Ui.col(act);
-        card.setBackground(Ui.rounded(act, Theme.card(), Theme.stroke(), 20));
+        card.setBackground(Ui.glass(act, 20));
         int p = Ui.dp(act, 16);
         card.setPadding(p, p, p, p);
         card.addView(Ui.text(act, S.t("total_wifi"), 13, Theme.textDim(), false));
@@ -161,7 +161,7 @@ public final class ScreenUsage {
 
     private View permissionCard(UsageEngine.Snapshot s) {
         LinearLayout card = Ui.col(act);
-        card.setBackground(Ui.rounded(act, Theme.cardStrong(), Theme.alpha(Theme.accent(), 0xAA), 20));
+        card.setBackground(Ui.glassStrong(act, 20));
         int p = Ui.dp(act, 16);
         card.setPadding(p, p, p, p);
         card.addView(Ui.text(act, S.t("perm_title"), 15, Theme.text(), true));
@@ -182,7 +182,7 @@ public final class ScreenUsage {
 
     private View slotsCard(UsageEngine.Snapshot s) {
         LinearLayout card = Ui.col(act);
-        card.setBackground(Ui.rounded(act, Theme.card(), Theme.stroke(), 20));
+        card.setBackground(Ui.glass(act, 20));
         int p = Ui.dp(act, 16);
         card.setPadding(p, p, p, p);
         card.addView(Ui.text(act, S.t("slots_title"), 15, Theme.text(), true));
@@ -231,7 +231,7 @@ public final class ScreenUsage {
 
     private View appsCard(UsageEngine.Snapshot s) {
         LinearLayout card = Ui.col(act);
-        card.setBackground(Ui.rounded(act, Theme.card(), Theme.stroke(), 20));
+        card.setBackground(Ui.glass(act, 20));
         int p = Ui.dp(act, 16);
         card.setPadding(p, p, p, p);
         card.addView(Ui.text(act, S.t("apps_title"), 15, Theme.text(), true));

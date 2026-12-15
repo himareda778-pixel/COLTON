@@ -65,7 +65,7 @@ public final class ScreenSpeed {
         col.addView(Ui.spacer(act, 12));
 
         LinearLayout historyCard = Ui.col(act);
-        historyCard.setBackground(Ui.rounded(act, Theme.card(), Theme.stroke(), 20));
+        historyCard.setBackground(Ui.glass(act, 20));
         int p = Ui.dp(act, 16);
         historyCard.setPadding(p, p, p, p);
         historyCard.addView(Ui.text(act, S.t("history_title"), 15, Theme.text(), true));
@@ -107,7 +107,7 @@ public final class ScreenSpeed {
 
     private View resultsCard() {
         LinearLayout card = Ui.col(act);
-        card.setBackground(Ui.rounded(act, Theme.card(), Theme.stroke(), 20));
+        card.setBackground(Ui.glass(act, 20));
         int p = Ui.dp(act, 16);
         card.setPadding(p, p, p, p);
         addRow(card, "latency", S.t("latency"), "—");
@@ -132,7 +132,7 @@ public final class ScreenSpeed {
 
     private View explainCard() {
         LinearLayout card = Ui.col(act);
-        card.setBackground(Ui.rounded(act, Theme.card(), Theme.stroke(), 20));
+        card.setBackground(Ui.glass(act, 20));
         int p = Ui.dp(act, 16);
         card.setPadding(p, p, p, p);
         card.addView(Ui.text(act, S.t("what_measures"), 15, Theme.text(), true));

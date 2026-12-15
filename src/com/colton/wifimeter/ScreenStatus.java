@@ -128,7 +128,7 @@ public final class ScreenStatus {
 
     private LinearLayout card() {
         LinearLayout card = Ui.col(act);
-        card.setBackground(Ui.rounded(act, Theme.card(), Theme.stroke(), 20));
+        card.setBackground(Ui.glass(act, 20));
         int p = Ui.dp(act, 16);
         card.setPadding(p, p, p, p);
         return card;

@@ -102,6 +102,11 @@ public final class S {
         p("selftest_slots", "حساب الفترات يساوي الإجمالي", "Slots add up to the total");
         p("selftest_server", "الوصول إلى خادم القياس", "Measurement server reachable");
         p("selftest_store", "كتابة الإعدادات وقراءتها", "Settings write and read");
+        p("selftest_motion", "حركة الخلفية", "Background motion");
+        p("selftest_glass", "الطابع الزجاجي", "Glass surfaces");
+        p("px_changed", "نقطة تغيّرت", "pixels changed");
+        p("static", "ساكنة", "static");
+        p("translucent", "شفافة", "translucent");
 
         p("theme_title", "المظهر", "Theme");
         p("theme_light", "نهاري", "Light");
